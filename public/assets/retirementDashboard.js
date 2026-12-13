@@ -110,19 +110,6 @@
       fetchRetirements();
     };
 
-    // If viewing individual teacher profile
-    if (selectedTeacherCode) {
-      const ProfileComponent = window.IndividualTeacherProfileView || window.TeacherServiceRecordView;
-      if (ProfileComponent) {
-        return h(ProfileComponent, {
-          user,
-          isDark,
-          treasuryCode: selectedTeacherCode,
-          onBack: () => setSelectedTeacherCode(null)
-        });
-      }
-    }
-
     const summary = retData.summary || {};
     const allTeachers = retData.teachers || [];
     const totalCount = retData.total || allTeachers.length;
@@ -151,6 +138,19 @@
       const end = Math.min(safeCurrentPage * numLimit, totalCount);
       return `Showing ${start}–${end} of ${formatNum(totalCount)} employees`;
     }, [totalCount, itemsPerPage, numLimit, safeCurrentPage]);
+
+    // If viewing individual teacher profile
+    if (selectedTeacherCode) {
+      const ProfileComponent = window.IndividualTeacherProfileView || window.TeacherServiceRecordView;
+      if (ProfileComponent) {
+        return h(ProfileComponent, {
+          user,
+          isDark,
+          treasuryCode: selectedTeacherCode,
+          onBack: () => setSelectedTeacherCode(null)
+        });
+      }
+    }
 
     const availableYears = summary.availableYears || [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
     const monthCountsForSelectedYear = summary.monthCountsForSelectedYear || {};

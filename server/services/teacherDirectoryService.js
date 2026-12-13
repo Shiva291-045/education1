@@ -78,6 +78,15 @@ function maskMobileNumber(phone) {
   return str;
 }
 
+function normalizeName(name) {
+  return String(name || "").trim().toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function normalizePhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
 class TeacherDirectoryService {
   constructor() {
     this.teachers = [];
@@ -318,6 +327,67 @@ class TeacherDirectoryService {
    * - Bank Account Details
    * - Declarations & Certificates
    */
+  /**
+   * Accurately match a teacher record from the Excel empList sheet using Teacher Name and Mobile Number.
+   * Falls back to treasuryCode / employeeId if provided.
+   */
+  findTeacherByNameAndMobile(name, mobile, treasuryCode) {
+    const cleanCode = String(treasuryCode || "").trim();
+    const cleanMobile = normalizePhone(mobile);
+    const cleanName = normalizeName(name);
+
+    // 1. Exact match by both Teacher Name AND 10-digit Mobile Number
+    if (cleanName && cleanMobile && cleanMobile.length === 10) {
+      const exactBoth = this.teachers.find(t => {
+        const tName = normalizeName(t.teacherName);
+        const tMob = normalizePhone(t.rawMobileNumber || t.mobileNumber);
+        return tName === cleanName && tMob === cleanMobile;
+      });
+      if (exactBoth) return exactBoth;
+    }
+
+    // 2. Match by Treasury Code + Mobile Number (if both provided)
+    if (cleanCode && cleanMobile && cleanMobile.length === 10) {
+      const byCode = this.teachersMap.get(cleanCode);
+      if (byCode) {
+        const tMob = normalizePhone(byCode.rawMobileNumber || byCode.mobileNumber);
+        if (!tMob || tMob === cleanMobile) return byCode;
+      }
+    }
+
+    // 3. Match by Treasury Code alone
+    if (cleanCode && this.teachersMap.has(cleanCode)) {
+      return this.teachersMap.get(cleanCode);
+    }
+
+    // 4. Match by 10-digit Mobile Number + partial/token name match
+    if (cleanMobile && cleanMobile.length === 10) {
+      const mobileMatches = this.teachers.filter(t => normalizePhone(t.rawMobileNumber || t.mobileNumber) === cleanMobile);
+      if (mobileMatches.length === 1) return mobileMatches[0];
+      if (mobileMatches.length > 1 && cleanName) {
+        const tokens = cleanName.split(" ").filter(Boolean);
+        const best = mobileMatches.find(t => {
+          const tn = normalizeName(t.teacherName);
+          return tokens.every(tok => tn.includes(tok));
+        });
+        if (best) return best;
+      }
+    }
+
+    // 5. Exact unique Name match as last resort
+    if (cleanName) {
+      const nameMatches = this.teachers.filter(t => normalizeName(t.teacherName) === cleanName);
+      if (nameMatches.length === 1) return nameMatches[0];
+    }
+
+    return null;
+  }
+
+  findTeacherForUser(user) {
+    if (!user) return null;
+    return this.findTeacherByNameAndMobile(user.fullName || user.teacherName || user.name, user.mobileNumber, user.employeeId || user.treasuryCode);
+  }
+
   buildCompleteProfile(teacher, options = {}) {
     if (!teacher) return null;
 
@@ -336,21 +406,21 @@ class TeacherDirectoryService {
     // Section A: Personal Details
     const personalDetails = {
       treasuryCode: teacher.treasuryCode || '-',
-      teacherName: teacher.teacherName || '-',
+      teacherName: ovPersonal.teacherName || teacher.teacherName || '-',
       fatherName: ovPersonal.fatherName || ov.fatherName || (isReferenceSuresh ? 'SOMALAH' : '-'),
-      gender: teacher.gender || '-',
-      dateOfBirth: teacher.dateOfBirth || '-',
+      gender: ovPersonal.gender || teacher.gender || '-',
+      dateOfBirth: ovPersonal.dateOfBirth || teacher.dateOfBirth || '-',
       age: teacher.age || '-',
       dateOfRetirement: teacher.dateOfRetirement || '-',
       remainingDaysToRetire: teacher.remainingDaysToRetire || '-',
-      designation: teacher.designation || '-',
-      caste: teacher.caste || '-',
+      designation: ovPersonal.designation || teacher.designation || '-',
+      caste: ovPersonal.caste || teacher.caste || '-',
       maritalStatus: ovPersonal.maritalStatus || ov.maritalStatus || (isReferenceSuresh ? 'Married' : '-'),
-      mobileNumber: teacher.rawMobileNumber || teacher.mobileNumber || ovPersonal.mobileNumber || ov.mobileNumber || '-',
+      mobileNumber: ovPersonal.mobileNumber || ov.mobileNumber || teacher.rawMobileNumber || teacher.mobileNumber || '-',
       aadharNo: ovPersonal.aadharNo || ov.aadharNo || (isReferenceSuresh ? '635732401209' : '-'),
-      medium: teacher.medium || '-',
-      typeOfPhc: teacher.phc === 'YES' ? (ovPersonal.typeOfPhc || ov.typeOfPhc || 'OH') : 'NO PHC',
-      phcPercentage: teacher.phcPercentage || '-'
+      medium: ovPersonal.medium || teacher.medium || '-',
+      typeOfPhc: ovPersonal.typeOfPhc || ov.typeOfPhc || (teacher.phc === 'YES' ? 'OH' : 'NO PHC'),
+      phcPercentage: ovPersonal.phcPercentage || teacher.phcPercentage || '-'
     };
 
     // Section B: Spouse & Family Details
@@ -374,14 +444,14 @@ class TeacherDirectoryService {
     // Section D: School / Working Details
     const workingDetails = {
       newDistrict: ov.newDistrict || (isReferenceSuresh ? 'WARANGAL' : 'JANGAON'),
-      mandal: teacher.mandal || '-',
-      schoolName: teacher.schoolName || '-',
-      schoolDiseCode: teacher.schoolDiseCode || '-',
-      categoryOfSchool: teacher.categoryOfSchool || '-',
-      management: teacher.management || '-',
-      mediumOfSchool: teacher.mediumOfSchool || '-',
+      mandal: ovWorking.mandal || teacher.mandal || '-',
+      schoolName: ovWorking.schoolName || teacher.schoolName || '-',
+      schoolDiseCode: ovWorking.schoolDiseCode || teacher.schoolDiseCode || '-',
+      categoryOfSchool: ovWorking.categoryOfSchool || teacher.categoryOfSchool || '-',
+      management: ovWorking.management || teacher.management || '-',
+      mediumOfSchool: ovWorking.mediumOfSchool || teacher.mediumOfSchool || '-',
       hraPercentage: teacher.hraPercentage ? (String(teacher.hraPercentage).includes('%') ? teacher.hraPercentage : `${teacher.hraPercentage}%`) : '-',
-      workingArea: teacher.appointedArea || 'PLAIN'
+      workingArea: ovWorking.workingArea || teacher.appointedArea || 'PLAIN'
     };
 
     // Section E: Academic Qualifications Table
@@ -447,15 +517,15 @@ class TeacherDirectoryService {
 
     // Section H: Service Details
     const serviceDetails = {
-      dateOfAppointmentSpecialTeacher: teacher.dateOfAppointmentSpecialTeacher || '-',
-      dateOfFirstAppointment: teacher.dateOfFirstAppointment || '-',
-      dateOfJoiningFeederCadre: teacher.dateOfJoiningFeederCadre || '-',
-      dateOfJoiningPresentCadre: teacher.dateOfJoiningPresentCadre || '-',
-      dateOfJoiningPresentSchool: teacher.dateOfJoiningPresentSchool || '-',
-      appointmentManagement: teacher.appointmentManagement || '-',
-      appointedArea: teacher.appointedArea || 'PLAIN',
-      yearOfDsc: teacher.yearOfDsc || '-',
-      dscListNo: teacher.dscListNo || '-',
+      dateOfAppointmentSpecialTeacher: ovService.dateOfAppointmentSpecialTeacher || teacher.dateOfAppointmentSpecialTeacher || '-',
+      dateOfFirstAppointment: ovService.dateOfFirstAppointment || teacher.dateOfFirstAppointment || '-',
+      dateOfJoiningFeederCadre: ovService.dateOfJoiningFeederCadre || teacher.dateOfJoiningFeederCadre || '-',
+      dateOfJoiningPresentCadre: ovService.dateOfJoiningPresentCadre || teacher.dateOfJoiningPresentCadre || '-',
+      dateOfJoiningPresentSchool: ovService.dateOfJoiningPresentSchool || teacher.dateOfJoiningPresentSchool || '-',
+      appointmentManagement: ovService.appointmentManagement || teacher.appointmentManagement || '-',
+      appointedArea: ovService.appointedArea || teacher.appointedArea || 'PLAIN',
+      yearOfDsc: ovService.yearOfDsc || teacher.yearOfDsc || '-',
+      dscListNo: ovService.dscListNo || teacher.dscListNo || '-',
       rank: ov.rank || (isReferenceSuresh ? '887' : '-'),
       interDistrictMutualTransferFrom: ov.interDistrictMutualTransferFrom || '-',
       dojInWngl: ov.dojInWngl || '-',
@@ -588,10 +658,47 @@ class TeacherDirectoryService {
       records = records.filter(t => normalizeMandal(t.mandal) === targetMandal);
     }
 
+    // Capture scope records for dynamic filter dropdown options
+    const scopedRecords = records;
+
     // Filter by designation if specified
     if (query.designation && query.designation.trim().toUpperCase() !== 'ALL') {
       const targetDesig = query.designation.trim().toUpperCase();
       records = records.filter(t => t.designation.toUpperCase().includes(targetDesig));
+    }
+
+    // Fast multi-criteria filters for DEO/APO/MEO
+    if (query.gender && query.gender.trim().toUpperCase() !== 'ALL') {
+      const target = query.gender.trim().toUpperCase();
+      records = records.filter(t => (t.gender || '').toUpperCase() === target);
+    }
+    if (query.caste && query.caste.trim().toUpperCase() !== 'ALL') {
+      const target = query.caste.trim().toUpperCase();
+      records = records.filter(t => (t.caste || '').toUpperCase() === target);
+    }
+    if (query.medium && query.medium.trim().toUpperCase() !== 'ALL') {
+      const target = query.medium.trim().toUpperCase();
+      records = records.filter(t => (t.medium || '').toUpperCase() === target);
+    }
+    if (query.management && query.management.trim().toUpperCase() !== 'ALL') {
+      const target = query.management.trim().toUpperCase();
+      records = records.filter(t => (t.management || '').toUpperCase() === target);
+    }
+    if (query.categoryOfSchool && query.categoryOfSchool.trim().toUpperCase() !== 'ALL') {
+      const target = query.categoryOfSchool.trim().toUpperCase();
+      records = records.filter(t => (t.categoryOfSchool || '').toUpperCase() === target);
+    }
+    if (query.phc && query.phc.trim().toUpperCase() !== 'ALL') {
+      const target = query.phc.trim().toUpperCase();
+      records = records.filter(t => (t.phc || 'NO').toUpperCase() === target);
+    }
+    if (query.yearOfDsc && query.yearOfDsc.trim().toUpperCase() !== 'ALL') {
+      const target = query.yearOfDsc.trim().toUpperCase();
+      records = records.filter(t => String(t.yearOfDsc || '').trim().toUpperCase() === target);
+    }
+    if (query.appointedArea && query.appointedArea.trim().toUpperCase() !== 'ALL') {
+      const target = query.appointedArea.trim().toUpperCase();
+      records = records.filter(t => (t.appointedArea || '').toUpperCase() === target);
     }
 
     // Filter by search term (treasuryCode, name, school, phone)
@@ -633,9 +740,16 @@ class TeacherDirectoryService {
     const startIndex = (page - 1) * limit;
     const paginatedTeachers = isAll ? records : records.slice(startIndex, startIndex + limit);
 
-    // Filter dropdown options
+    // Filter dropdown options (scoped to officer jurisdiction)
     const availableMandals = isMeo ? [userMandal] : OFFICIAL_12_MANDALS;
-    const availableDesignations = [...new Set(this.teachers.map(t => t.designation).filter(Boolean))].sort();
+    const availableDesignations = [...new Set(scopedRecords.map(t => t.designation).filter(Boolean))].sort();
+    const availableGenders = [...new Set(scopedRecords.map(t => t.gender).filter(v => v && v !== '-'))].sort();
+    const availableCastes = [...new Set(scopedRecords.map(t => t.caste).filter(v => v && v !== '-'))].sort();
+    const availableMediums = [...new Set(scopedRecords.map(t => t.medium).filter(v => v && v !== '-'))].sort();
+    const availableManagements = [...new Set(scopedRecords.map(t => t.management).filter(v => v && v !== '-'))].sort();
+    const availableSchoolCategories = [...new Set(scopedRecords.map(t => t.categoryOfSchool).filter(v => v && v !== '-'))].sort();
+    const availableDscYears = [...new Set(scopedRecords.map(t => t.yearOfDsc).filter(v => v && v !== '-'))].sort();
+    const availableAppointedAreas = [...new Set(scopedRecords.map(t => t.appointedArea).filter(v => v && v !== '-'))].sort();
 
     return {
       success: true,
@@ -655,7 +769,14 @@ class TeacherDirectoryService {
       },
       filterOptions: {
         mandals: availableMandals,
-        designations: availableDesignations
+        designations: availableDesignations,
+        genders: availableGenders,
+        castes: availableCastes,
+        mediums: availableMediums,
+        managements: availableManagements,
+        schoolCategories: availableSchoolCategories,
+        dscYears: availableDscYears,
+        appointedAreas: availableAppointedAreas
       }
     };
   }

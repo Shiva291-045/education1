@@ -26,7 +26,7 @@
       "schoolName": "Zilla Parishad High School, Jangaon",
       "mandal": "Jangaon",
       "createdAt": "2026-09-24T18:26:11.185Z",
-      "lastLogin": "2026-10-24T09:43:42.502Z",
+      "lastLogin": "2026-11-30T21:12:27.665Z",
       "_id": "6ab626b3aea589eadac89f0a"
     },
     {
@@ -294,7 +294,7 @@
       "officialDataLinked": true,
       "officialProfileId": null,
       "createdAt": "2026-10-02T09:29:41.298Z",
-      "lastLogin": "2026-10-23T17:27:33.597Z",
+      "lastLogin": "2026-12-08T15:56:19.217Z",
       "_id": "6abf7bad04e9e63ade8f9e1f"
     },
     {
@@ -309,7 +309,7 @@
       "officialDataLinked": true,
       "officialProfileId": null,
       "createdAt": "2026-10-02T09:29:41.346Z",
-      "lastLogin": "2026-10-21T05:16:23.687Z"
+      "lastLogin": "2026-11-30T21:18:02.190Z"
     },
     {
       "id": "OFFICIAL-MEO-9848033444",
@@ -318,12 +318,12 @@
       "mobileNumber": "9848033444",
       "employeeId": null,
       "mandal": "JANGAON",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
       "createdAt": "2026-10-02T09:29:41.393Z",
-      "lastLogin": "2026-10-25T07:36:14.696Z",
+      "lastLogin": "2026-11-30T21:23:10.424Z",
       "_id": "6abf7bad04e9e63ade8f9e24"
     },
     {
@@ -333,7 +333,7 @@
       "mobileNumber": "9848044555",
       "employeeId": null,
       "mandal": "BACHANNAPETA",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -739,7 +739,7 @@
       "mobileNumber": "9848044551",
       "employeeId": null,
       "mandal": "CHILPUR",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -753,7 +753,7 @@
       "mobileNumber": "9848044552",
       "employeeId": null,
       "mandal": "DEVARUPPALA",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -767,7 +767,7 @@
       "mobileNumber": "9848044553",
       "employeeId": null,
       "mandal": "GANPUR (STN)",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -781,7 +781,7 @@
       "mobileNumber": "9848044555",
       "employeeId": null,
       "mandal": "KODAKANDLA",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -795,7 +795,7 @@
       "mobileNumber": "9848044556",
       "employeeId": null,
       "mandal": "LINGALAGHANPUR",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -809,7 +809,7 @@
       "mobileNumber": "9848044557",
       "employeeId": null,
       "mandal": "NARMETTA",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -823,7 +823,7 @@
       "mobileNumber": "9848044558",
       "employeeId": null,
       "mandal": "PALAKURTHI",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -837,7 +837,7 @@
       "mobileNumber": "9848044559",
       "employeeId": null,
       "mandal": "RAGHUNATHPALLE",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -851,7 +851,7 @@
       "mobileNumber": "98480445510",
       "employeeId": null,
       "mandal": "THARIGOPPULA",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -865,7 +865,7 @@
       "mobileNumber": "98480445511",
       "employeeId": null,
       "mandal": "ZAFFERGADH",
-      "passwordHash": "scrypt$bc1d9565fb1c199e7b10ea4f848f29bb$1bd16a623dc17e60d3375260bb0c1da9d4939359809df0c8c5e67f2a0391ded0bd6e446786475f0324e5d5be1062143c696f60d243a7b9eb3bf3c59b989e9eb5",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
@@ -875,111 +875,11 @@
   ],
   "sessions": [
     {
-      "sessionId": "f4f8c641dc2dfed5b21aba11a228ff478b9b74c111801317f872d8da0a352254",
-      "userId": "USER-1792828091524-3800",
-      "role": "APO",
-      "createdAt": "2026-10-24T07:48:11.709Z",
-      "expiresAt": 1792914491709,
-      "metadata": {
-        "authMethod": "password"
-      }
-    },
-    {
-      "sessionId": "1bdf60815de9bfa5ee704f99827ef2a1cf1e3d687a090137fa08c2d79fa9fc88",
-      "userId": "TCH-TS-TCH-100234",
-      "role": "Teacher",
-      "createdAt": "2026-10-24T07:48:11.723Z",
-      "expiresAt": 1792914491723,
-      "metadata": {
-        "authMethod": "teacher_credentials"
-      }
-    },
-    {
-      "sessionId": "b1e6bbabcab7033941a84ddad1de0cea8936c833914fb15a10db9d23a8da4c78",
-      "userId": "USER-1792830702522-5999",
-      "role": "APO",
-      "createdAt": "2026-10-24T08:31:42.668Z",
-      "expiresAt": 1792917102668,
-      "metadata": {
-        "authMethod": "password"
-      }
-    },
-    {
-      "sessionId": "730331ae0002f63dfb3ee38f47ba5a22b37b7c0d0ffa475ebb8baf090ef62a73",
-      "userId": "TCH-TS-TCH-100234",
-      "role": "Teacher",
-      "createdAt": "2026-10-24T08:31:42.679Z",
-      "expiresAt": 1792917102679,
-      "metadata": {
-        "authMethod": "teacher_credentials"
-      }
-    },
-    {
-      "sessionId": "19c437251538079931e94881870017cdec0aadc784d528e757ff6e4ca180175d",
-      "userId": "USER-1792831061607-7350",
-      "role": "APO",
-      "createdAt": "2026-10-24T08:37:41.725Z",
-      "expiresAt": 1792917461725,
-      "metadata": {
-        "authMethod": "password"
-      }
-    },
-    {
-      "sessionId": "b8b8f71433bd15ac336aa1e1a8b0523a0b6c4bf8319ccd394babef6e30b9dc6a",
-      "userId": "TCH-TS-TCH-100234",
-      "role": "Teacher",
-      "createdAt": "2026-10-24T08:37:41.734Z",
-      "expiresAt": 1792917461734,
-      "metadata": {
-        "authMethod": "teacher_credentials"
-      }
-    },
-    {
-      "sessionId": "d95cb8a5348155940c8833c91632d19916e72e19edc60b26bd8d16e0b918bbc6",
-      "userId": "USER-1792832590456-1513",
-      "role": "APO",
-      "createdAt": "2026-10-24T09:03:10.543Z",
-      "expiresAt": 1792918990543,
-      "metadata": {
-        "authMethod": "password"
-      }
-    },
-    {
-      "sessionId": "9e6a38c1956182524dadb27c1e682038f9a5c3a9bd74cb3a15656c4ec800526d",
-      "userId": "TCH-TS-TCH-100234",
-      "role": "Teacher",
-      "createdAt": "2026-10-24T09:03:10.552Z",
-      "expiresAt": 1792918990552,
-      "metadata": {
-        "authMethod": "teacher_credentials"
-      }
-    },
-    {
-      "sessionId": "62753b42ca987db9927886617ef62fb0acdb438ac01441fae6168a2f14ac5562",
-      "userId": "USER-1792835022400-3245",
-      "role": "APO",
-      "createdAt": "2026-10-24T09:43:42.493Z",
-      "expiresAt": 1792921422493,
-      "metadata": {
-        "authMethod": "password"
-      }
-    },
-    {
-      "sessionId": "3765a029d09727f0557074841b085930dd8cc3adf514bea2d93293f8ae0a622b",
-      "userId": "TCH-TS-TCH-100234",
-      "role": "Teacher",
-      "createdAt": "2026-10-24T09:43:42.504Z",
-      "expiresAt": 1792921422504,
-      "metadata": {
-        "authMethod": "teacher_credentials"
-      }
-    },
-    {
-      "sessionId": "897aa227fa6d7039e6bfe314cafb9c759dc942048cffae35f1d178b6bc465237",
-      "userId": "OFFICIAL-MEO-9848033444",
-      "role": "MEO",
-      "createdAt": "2026-10-25T07:36:14.713Z",
-      "expiresAt": 1793000174713,
+      "sessionId": "4b6592c13d556a16bbad8857d5e827e50c261d4a0028ce45b26c26209a031747",
+      "userId": "OFFICIAL-DEO-9848011222",
+      "role": "DEO",
+      "createdAt": "2026-12-08T15:56:19.232Z",
+      "expiresAt": 1796831779232,
       "metadata": {
         "authMethod": "password"
       }
@@ -1298,7 +1198,8 @@
         "KGBV": 315,
         "MPP/ZPP": 2257,
         "PVT": 1828,
-        "TGMS": 501
+        "TGMS": 501,
+        "GOVT PS DNTPS": 0
       },
       "totalStudents": 4901
     },

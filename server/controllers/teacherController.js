@@ -63,18 +63,22 @@ class TeacherController {
       }
 
       const forPrint = Boolean(req.query && (req.query.print === 'true' || req.query.print === '1'));
-      const serviceRecord = teacherService.getServiceRecordForUser(user, { maskSensitive: !forPrint });
+      const matchedExcelTeacher = teacherDirectoryService.findTeacherForUser(user);
+      const serviceRecord = matchedExcelTeacher
+        ? teacherDirectoryService.buildCompleteProfile(matchedExcelTeacher, { maskSensitive: !forPrint })
+        : teacherService.getServiceRecordForUser(user, { maskSensitive: !forPrint });
 
       return res.status(200).json({
         success: true,
         readOnly: true,
+        matchedFromExcel: Boolean(matchedExcelTeacher),
         teacher: {
           id: user.id,
-          employeeId: user.employeeId,
-          fullName: user.fullName,
-          designation: user.designation,
-          schoolName: user.schoolName,
-          mandal: user.mandal,
+          employeeId: matchedExcelTeacher ? matchedExcelTeacher.treasuryCode : user.employeeId,
+          fullName: matchedExcelTeacher ? matchedExcelTeacher.teacherName : user.fullName,
+          designation: matchedExcelTeacher ? matchedExcelTeacher.designation : user.designation,
+          schoolName: matchedExcelTeacher ? matchedExcelTeacher.schoolName : user.schoolName,
+          mandal: matchedExcelTeacher ? matchedExcelTeacher.mandal : user.mandal,
           role: user.role
         },
         serviceRecord
@@ -135,6 +139,14 @@ class TeacherController {
       const query = {
         mandal: req.query?.mandal || urlObj.searchParams.get('mandal'),
         designation: req.query?.designation || urlObj.searchParams.get('designation'),
+        gender: req.query?.gender || urlObj.searchParams.get('gender'),
+        caste: req.query?.caste || urlObj.searchParams.get('caste'),
+        medium: req.query?.medium || urlObj.searchParams.get('medium'),
+        management: req.query?.management || urlObj.searchParams.get('management'),
+        categoryOfSchool: req.query?.categoryOfSchool || urlObj.searchParams.get('categoryOfSchool'),
+        phc: req.query?.phc || urlObj.searchParams.get('phc'),
+        yearOfDsc: req.query?.yearOfDsc || urlObj.searchParams.get('yearOfDsc'),
+        appointedArea: req.query?.appointedArea || urlObj.searchParams.get('appointedArea'),
         search: req.query?.search || urlObj.searchParams.get('search'),
         page: req.query?.page || urlObj.searchParams.get('page'),
         limit: req.query?.limit || urlObj.searchParams.get('limit'),

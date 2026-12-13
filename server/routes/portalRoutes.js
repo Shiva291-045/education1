@@ -25,10 +25,10 @@ try {
   // Teachers Information Directory & Retirements Routes
   router.get('/teachers/retirements', (req, res) => teacherController.getRetirements(req, res));
   router.get('/teachers', (req, res) => teacherController.getTeachersDirectory(req, res));
-  router.get('/teachers/profile/:treasuryCode', (req, res) => teacherController.getTeacherProfile(req, res, req.params.treasuryCode));
-  router.put('/teachers/profile/:treasuryCode', (req, res) => teacherController.updateTeacherProfile(req, res, req.params.treasuryCode));
-  router.get('/teachers/:treasuryCode', (req, res) => teacherController.getTeacherProfile(req, res, req.params.treasuryCode));
-  router.put('/teachers/:treasuryCode', (req, res) => teacherController.updateTeacherProfile(req, res, req.params.treasuryCode));
+  router.get('/teachers/profile/:treasuryCode', (req, res) => teacherController.getIndividualTeacherProfile(req, res, req.params.treasuryCode));
+  router.put('/teachers/profile/:treasuryCode', (req, res) => teacherController.updateIndividualTeacherProfile(req, res, req.params.treasuryCode));
+  router.get('/teachers/:treasuryCode', (req, res) => teacherController.getIndividualTeacherProfile(req, res, req.params.treasuryCode));
+  router.put('/teachers/:treasuryCode', (req, res) => teacherController.updateIndividualTeacherProfile(req, res, req.params.treasuryCode));
 
   // Portal Data & Statistics Routes
   router.get('/portal-data', (req, res) => authController.portalData(req, res));

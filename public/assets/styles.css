@@ -190,6 +190,10 @@ body.font-scale-lg {
   }
 }
 
+#service-record-print-root {
+  display: none !important;
+}
+
 /* Hide directory print container on screen */
 #directory-print-container {
   display: none !important;
@@ -197,7 +201,7 @@ body.font-scale-lg {
 
 @media print {
   @page {
-    size: auto;
+    size: A4 portrait;
     margin: 5mm 6mm;
   }
   
@@ -248,8 +252,19 @@ body.font-scale-lg {
   }
 
   /* SERVICE RECORD PRINTING (Default when not printing directory) */
-  body:not(.is-printing-directory) body * {
-    visibility: hidden;
+  body.has-service-record:not(.is-printing-directory) #root,
+  body.has-service-record:not(.is-printing-directory) #print-directory-modal-root,
+  body.has-service-record:not(.is-printing-directory) #directory-print-container {
+    display: none !important;
+  }
+
+  body.has-service-record:not(.is-printing-directory) #service-record-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
   }
 
   body:not(.is-printing-directory) #teacher-service-record-document,
@@ -279,6 +294,7 @@ body.font-scale-lg {
     overflow: visible !important;
   }
 
+  body:not(.is-printing-directory) .eerie-portal-wrapper { padding: 0 !important; margin: 0 !important; }
   #teacher-service-record-document {
     position: static !important;
     width: 100% !important;
@@ -318,10 +334,10 @@ body.font-scale-lg {
     display: table-cell !important;
     vertical-align: middle !important;
     border: 1px solid #1e293b !important;
-    padding: 2.5px 3.5px !important;
+    padding: 1.5px 3px !important;
     background-color: #f1f5f9 !important;
     color: #0f172a !important;
-    font-size: 8.5px !important;
+    font-size: 8px !important;
     font-weight: 800 !important;
     text-align: center !important;
     box-sizing: border-box !important;
@@ -332,10 +348,10 @@ body.font-scale-lg {
     display: table-cell !important;
     vertical-align: top !important;
     border: 1px solid #1e293b !important;
-    padding: 2.5px 3.5px !important;
+    padding: 1.5px 3px !important;
     background-color: #ffffff !important;
     color: #000000 !important;
-    font-size: 9.5px !important;
+    font-size: 8.5px !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
     box-sizing: border-box !important;
@@ -358,15 +374,15 @@ body.font-scale-lg {
 
   /* Compact section spacing so content uses A4 printable area efficiently */
   #teacher-service-record-document .print-sec-wrap {
-    margin-bottom: 6px !important;
+    margin-bottom: 4px !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
   /* Declaration boxes on Page 2 */
   #teacher-service-record-document .print-decl-box {
-    padding: 6px 8px !important;
-    margin-bottom: 6px !important;
+    padding: 4px 6px !important;
+    margin-bottom: 4px !important;
     border: 1px solid #1e293b !important;
     background-color: #ffffff !important;
     page-break-inside: avoid !important;

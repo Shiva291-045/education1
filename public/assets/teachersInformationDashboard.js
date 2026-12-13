@@ -28,6 +28,14 @@
     // Filter and search state
     const [selectedMandal, setSelectedMandal] = useState('ALL');
     const [selectedDesignation, setSelectedDesignation] = useState('ALL');
+    const [selectedGender, setSelectedGender] = useState('ALL');
+    const [selectedCaste, setSelectedCaste] = useState('ALL');
+    const [selectedMedium, setSelectedMedium] = useState('ALL');
+    const [selectedManagement, setSelectedManagement] = useState('ALL');
+    const [selectedSchoolCategory, setSelectedSchoolCategory] = useState('ALL');
+    const [selectedPhc, setSelectedPhc] = useState('ALL');
+    const [selectedDscYear, setSelectedDscYear] = useState('ALL');
+    const [selectedAppointedArea, setSelectedAppointedArea] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -42,7 +50,143 @@
     const isAuthorized = isDeoOrApo || isMeo;
     const userMandal = user?.mandal ? user.mandal.toUpperCase() : (isMeo ? 'JANGAON' : null);
 
-    // Strict Frontend Access Control: Block unauthorized users and teachers
+    const buildFilterParams = (extra = {}) => {
+      const params = new URLSearchParams();
+      if (isMeo) {
+        params.append('mandal', userMandal);
+      } else if (selectedMandal !== 'ALL') {
+        params.append('mandal', selectedMandal);
+      }
+      if (selectedDesignation !== 'ALL') params.append('designation', selectedDesignation);
+      if (selectedGender !== 'ALL') params.append('gender', selectedGender);
+      if (selectedCaste !== 'ALL') params.append('caste', selectedCaste);
+      if (selectedMedium !== 'ALL') params.append('medium', selectedMedium);
+      if (selectedManagement !== 'ALL') params.append('management', selectedManagement);
+      if (selectedSchoolCategory !== 'ALL') params.append('categoryOfSchool', selectedSchoolCategory);
+      if (selectedPhc !== 'ALL') params.append('phc', selectedPhc);
+      if (selectedDscYear !== 'ALL') params.append('yearOfDsc', selectedDscYear);
+      if (selectedAppointedArea !== 'ALL') params.append('appointedArea', selectedAppointedArea);
+      if (searchTerm.trim()) params.append('search', searchTerm.trim());
+      Object.entries(extra).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) params.append(k, String(v));
+      });
+      return params;
+    };
+
+    // Fetch teachers list from backend API
+    const fetchTeachers = async () => {
+      if (!isAuthorized) return;
+      setLoading(true);
+      setApiError(null);
+      try {
+        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+          : '';
+
+        const params = buildFilterParams({ page: currentPage, limit: itemsPerPage });
+
+        const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
+              'x-preview-role': user.role,
+              'x-preview-mandal': user.mandal || ''
+            } : {})
+          }
+        });
+
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.message || `Error ${res.status}: Failed to fetch teachers`);
+        }
+
+        setTeachersData(json);
+      } catch (err) {
+        setApiError(err.message || 'Error connecting to teachers database.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    useEffect(() => {
+      if (!isAuthorized) return;
+      if (isMeo && selectedMandal !== userMandal) {
+        setSelectedMandal(userMandal);
+      }
+      fetchTeachers();
+    }, [
+      isAuthorized,
+      selectedMandal,
+      selectedDesignation,
+      selectedGender,
+      selectedCaste,
+      selectedMedium,
+      selectedManagement,
+      selectedSchoolCategory,
+      selectedPhc,
+      selectedDscYear,
+      selectedAppointedArea,
+      currentPage,
+      itemsPerPage,
+      isMeo,
+      userMandal
+    ]);
+
+    // Handle Search Submission / Trigger
+    const handleSearchSubmit = (e) => {
+      e.preventDefault();
+      setCurrentPage(1);
+      fetchTeachers();
+    };
+
+    const handleResetFilters = () => {
+      if (!isMeo) setSelectedMandal('ALL');
+      setSelectedDesignation('ALL');
+      setSelectedGender('ALL');
+      setSelectedCaste('ALL');
+      setSelectedMedium('ALL');
+      setSelectedManagement('ALL');
+      setSelectedSchoolCategory('ALL');
+      setSelectedPhc('ALL');
+      setSelectedDscYear('ALL');
+      setSelectedAppointedArea('ALL');
+      setSearchTerm('');
+      setCurrentPage(1);
+    };
+
+    const teachersList = teachersData.teachers || [];
+    const totalTeachers = teachersData.total || 0;
+    const totalPages = itemsPerPage === 'all' ? 1 : Math.max(1, Math.ceil(totalTeachers / (itemsPerPage || 25)));
+    const filterOptions = teachersData.filterOptions || {};
+    const availableMandals = filterOptions.mandals || [];
+    const availableDesignations = filterOptions.designations || [];
+    const availableGenders = filterOptions.genders || ['MALE', 'FEMALE'];
+    const availableCastes = filterOptions.castes || [];
+    const availableMediums = filterOptions.mediums || [];
+    const availableManagements = filterOptions.managements || [];
+    const availableSchoolCategories = filterOptions.schoolCategories || [];
+    const availableDscYears = filterOptions.dscYears || [];
+    const availableAppointedAreas = filterOptions.appointedAreas || ['PLAIN', 'AGENCY'];
+
+    // Calculate Cadre Breakdown for Stat Cards (uses dynamic dataset stats from backend)
+    const stats = useMemo(() => {
+      if (teachersData.stats) {
+        return teachersData.stats;
+      }
+      let saCount = 0;
+      let sgtCount = 0;
+      let othersCount = 0;
+      teachersList.forEach(t => {
+        const d = (t.designation || '').toUpperCase();
+        if (d.startsWith('SA ') || d === 'SA' || d.includes('SCHOOL ASSISTANT')) saCount++;
+        else if (d.startsWith('SGT') || d === 'SGT' || d.includes('SECONDARY GRADE TEACHER')) sgtCount++;
+        else othersCount++;
+      });
+      return { totalTeachers, saCount, sgtCount, othersCount };
+    }, [teachersData, teachersList, totalTeachers]);
+
+    // Strict Frontend Access Control (rendered AFTER all hooks to preserve React hook order)
     if (!isAuthorized) {
       return h('div', {
         className: 'min-h-[450px] flex items-center justify-center p-6'
@@ -70,68 +214,6 @@
       ]);
     }
 
-    // Fetch teachers list from backend API
-    const fetchTeachers = async () => {
-      setLoading(true);
-      setApiError(null);
-      try {
-        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-          : '';
-
-        const params = new URLSearchParams();
-        if (isMeo) {
-          params.append('mandal', userMandal);
-        } else if (selectedMandal !== 'ALL') {
-          params.append('mandal', selectedMandal);
-        }
-        if (selectedDesignation !== 'ALL') {
-          params.append('designation', selectedDesignation);
-        }
-        if (searchTerm.trim()) {
-          params.append('search', searchTerm.trim());
-        }
-        params.append('page', currentPage);
-        params.append('limit', itemsPerPage);
-
-        const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-              'x-preview-role': user.role,
-              'x-preview-mandal': user.mandal || ''
-            } : {})
-          }
-        });
-
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          throw new Error(json.message || `Error ${res.status}: Failed to fetch teachers`);
-        }
-
-        setTeachersData(json);
-      } catch (err) {
-        setApiError(err.message || 'Error connecting to teachers database.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    useEffect(() => {
-      if (isMeo && selectedMandal !== userMandal) {
-        setSelectedMandal(userMandal);
-      }
-      fetchTeachers();
-    }, [selectedMandal, selectedDesignation, currentPage, itemsPerPage, isMeo, userMandal]);
-
-    // Handle Search Submission / Trigger
-    const handleSearchSubmit = (e) => {
-      e.preventDefault();
-      setCurrentPage(1);
-      fetchTeachers();
-    };
-
     // If an individual teacher is selected, render their complete profile!
     if (selectedTeacherCode) {
       const ProfileComponent = window.IndividualTeacherProfileView || window.TeacherServiceRecordView;
@@ -144,30 +226,6 @@
         });
       }
     }
-
-    const teachersList = teachersData.teachers || [];
-    const totalTeachers = teachersData.total || 0;
-    const totalPages = itemsPerPage === 'all' ? 1 : Math.max(1, Math.ceil(totalTeachers / (itemsPerPage || 25)));
-    const filterOptions = teachersData.filterOptions || {};
-    const availableMandals = filterOptions.mandals || [];
-    const availableDesignations = filterOptions.designations || [];
-
-    // Calculate Cadre Breakdown for Stat Cards (uses dynamic dataset stats from backend)
-    const stats = useMemo(() => {
-      if (teachersData.stats) {
-        return teachersData.stats;
-      }
-      let saCount = 0;
-      let sgtCount = 0;
-      let othersCount = 0;
-      teachersList.forEach(t => {
-        const d = (t.designation || '').toUpperCase();
-        if (d.startsWith('SA ') || d === 'SA' || d.includes('SCHOOL ASSISTANT')) saCount++;
-        else if (d.startsWith('SGT') || d === 'SGT' || d.includes('SECONDARY GRADE TEACHER')) sgtCount++;
-        else othersCount++;
-      });
-      return { totalTeachers, saCount, sgtCount, othersCount };
-    }, [teachersData, teachersList, totalTeachers]);
 
     return h('div', {
       className: `min-h-screen p-4 sm:p-6 lg:p-8 space-y-6 transition-colors ${
@@ -262,20 +320,7 @@
                 totalCount: teachersData.stats?.totalTeachers || (isMeo ? totalTeachers : 2119),
                 activeFiltersSummary: filterSummary,
                 fetchFiltered: async () => {
-                  const params = new URLSearchParams();
-                  if (isMeo) {
-                    params.append('mandal', userMandal);
-                  } else if (selectedMandal !== 'ALL') {
-                    params.append('mandal', selectedMandal);
-                  }
-                  if (selectedDesignation !== 'ALL') {
-                    params.append('designation', selectedDesignation);
-                  }
-                  if (searchTerm.trim()) {
-                    params.append('search', searchTerm.trim());
-                  }
-                  params.append('all', 'true');
-                  params.append('limit', 'all');
+                  const params = buildFilterParams({ all: 'true', limit: 'all' });
 
                   const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
                     credentials: 'include',
@@ -555,6 +600,136 @@
                 className: 'px-4 py-2 bg-[#0c4a7e] hover:bg-[#08355b] text-white text-xs font-bold transition-all cursor-pointer'
               }, 'Search')
             ])
+          ]),
+
+          // Filter 4: Gender
+          h('div', { key: 'f-gender' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Gender'),
+            h('select', {
+              value: selectedGender,
+              onChange: (e) => { setSelectedGender(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All Genders —'),
+              availableGenders.map(g => h('option', { key: g, value: g }, g))
+            ])
+          ]),
+
+          // Filter 5: Caste / Social Category
+          h('div', { key: 'f-caste' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Caste / Category'),
+            h('select', {
+              value: selectedCaste,
+              onChange: (e) => { setSelectedCaste(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All Castes —'),
+              availableCastes.map(c => h('option', { key: c, value: c }, c))
+            ])
+          ]),
+
+          // Filter 6: Medium
+          h('div', { key: 'f-medium' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Medium'),
+            h('select', {
+              value: selectedMedium,
+              onChange: (e) => { setSelectedMedium(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All Mediums —'),
+              availableMediums.map(m => h('option', { key: m, value: m }, m))
+            ])
+          ]),
+
+          // Filter 7: Management & School Category
+          h('div', { key: 'f-mgmt' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Management'),
+            h('select', {
+              value: selectedManagement,
+              onChange: (e) => { setSelectedManagement(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All Managements —'),
+              availableManagements.map(m => h('option', { key: m, value: m }, m))
+            ])
+          ]),
+
+          // Filter 8: School Category
+          h('div', { key: 'f-cat' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'School Category'),
+            h('select', {
+              value: selectedSchoolCategory,
+              onChange: (e) => { setSelectedSchoolCategory(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All School Types —'),
+              availableSchoolCategories.map(c => h('option', { key: c, value: c }, c))
+            ])
+          ]),
+
+          // Filter 9: PHC Status
+          h('div', { key: 'f-phc' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'PHC Status'),
+            h('select', {
+              value: selectedPhc,
+              onChange: (e) => { setSelectedPhc(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All (PHC & Non-PHC) —'),
+              h('option', { key: 'YES', value: 'YES' }, 'PHC Only (YES)'),
+              h('option', { key: 'NO', value: 'NO' }, 'Non-PHC (NO)')
+            ])
+          ]),
+
+          // Filter 10: DSC Year
+          h('div', { key: 'f-dsc' }, [
+            h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Year of DSC'),
+            h('select', {
+              value: selectedDscYear,
+              onChange: (e) => { setSelectedDscYear(e.target.value); setCurrentPage(1); },
+              className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+              }`
+            }, [
+              h('option', { key: 'all', value: 'ALL' }, '— All DSC Years —'),
+              availableDscYears.map(y => h('option', { key: y, value: y }, y))
+            ])
+          ]),
+
+          // Filter 11: Appointed Area + Reset Button
+          h('div', { key: 'f-area', className: 'flex items-end gap-2' }, [
+            h('div', { className: 'flex-1' }, [
+              h('label', { className: 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1' }, 'Appointed Area'),
+              h('select', {
+                value: selectedAppointedArea,
+                onChange: (e) => { setSelectedAppointedArea(e.target.value); setCurrentPage(1); },
+                className: `w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0c4a7e] ${
+                  isDark ? 'bg-slate-800 text-white border-slate-600' : 'bg-white text-slate-800 border-slate-300'
+                }`
+              }, [
+                h('option', { key: 'all', value: 'ALL' }, '— All Areas —'),
+                availableAppointedAreas.map(a => h('option', { key: a, value: a }, a))
+              ])
+            ]),
+            h('button', {
+              type: 'button',
+              onClick: handleResetFilters,
+              className: `px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                isDark ? 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
+              }`
+            }, '↺ Reset')
           ])
         ]),
 

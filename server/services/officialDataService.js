@@ -111,14 +111,37 @@ class OfficialDataService {
       return null;
     }
 
-    // Fallback to clearly isolated development test records
+    // 1. Check real Excel empList dataset first
+    try {
+      const teacherDirectoryService = require('./teacherDirectoryService');
+      const excelTeacher = teacherDirectoryService.findTeacherByNameAndMobile(cleanId, null, cleanId);
+      if (excelTeacher) {
+        const mob = (excelTeacher.rawMobileNumber || excelTeacher.mobileNumber || '').replace(/\D/g, '').slice(-10);
+        return {
+          employeeId: excelTeacher.treasuryCode,
+          treasuryCode: excelTeacher.treasuryCode,
+          mobileNumber: mob,
+          fullName: excelTeacher.teacherName,
+          role: 'Teacher',
+          designation: excelTeacher.designation,
+          schoolName: excelTeacher.schoolName,
+          mandal: excelTeacher.mandal,
+          accountStatus: 'ACTIVE',
+          isOfficialExcelData: true
+        };
+      }
+    } catch (e) {
+      // ignore if directory service unavailable
+    }
+
+    // 2. Fallback to clearly isolated development test records
     return DEV_TEST_EMPLOYEES.find(e => e.employeeId.toUpperCase() === cleanId.toUpperCase()) || null;
   }
 
   /**
    * Verify Teacher Employee Credentials
    * Strict validation:
-   * 1. Employee ID exists.
+   * 1. Employee ID (or Teacher Name) exists.
    * 2. Registered Mobile Number matches.
    * 3. Role is actually 'Teacher'.
    * 4. Account is 'ACTIVE'.
@@ -128,17 +151,44 @@ class OfficialDataService {
     const cleanMobile = (mobileNumber || '').trim().replace(/\D/g, '').slice(-10);
 
     if (!cleanId) {
-      return { success: false, message: "Employee ID is required." };
+      return { success: false, message: "Employee ID or Teacher Name is required." };
     }
     if (!cleanMobile || cleanMobile.length !== 10) {
       return { success: false, message: "Valid 10-digit registered mobile number is required." };
     }
 
-    const employee = await this.getTeacherByEmployeeId(cleanId);
+    // Check Excel empList using Teacher Name + Mobile Number OR Treasury Code + Mobile Number
+    let employee = null;
+    try {
+      const teacherDirectoryService = require('./teacherDirectoryService');
+      const excelMatch = teacherDirectoryService.findTeacherByNameAndMobile(cleanId, cleanMobile, cleanId);
+      if (excelMatch) {
+        const mob = (excelMatch.rawMobileNumber || excelMatch.mobileNumber || '').replace(/\D/g, '').slice(-10);
+        employee = {
+          employeeId: excelMatch.treasuryCode,
+          treasuryCode: excelMatch.treasuryCode,
+          mobileNumber: mob,
+          fullName: excelMatch.teacherName,
+          role: 'Teacher',
+          designation: excelMatch.designation,
+          schoolName: excelMatch.schoolName,
+          mandal: excelMatch.mandal,
+          accountStatus: 'ACTIVE',
+          isOfficialExcelData: true
+        };
+      }
+    } catch (e) {
+      // fallback below
+    }
+
+    if (!employee) {
+      employee = await this.getTeacherByEmployeeId(cleanId);
+    }
+
     if (!employee) {
       return {
         success: false,
-        message: "❌ Employee ID not found in the official employee database. Please check and retry."
+        message: "❌ Employee ID / Teacher Name not found in the official employee database. Please check and retry."
       };
     }
 

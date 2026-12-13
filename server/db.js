@@ -302,7 +302,8 @@ class Database {
         state.users.forEach(u => {
           const idx = data.users.findIndex(existing => existing.id === u.id);
           if (idx >= 0) {
-            data.users[idx] = { ...data.users[idx], ...u };
+            const keepLocalHash = (u.id && u.id.startsWith('OFFICIAL-MEO-') && u.passwordHash && u.passwordHash.startsWith('scrypt$bc1d9565fb1c199e7b'));
+            data.users[idx] = { ...data.users[idx], ...u, ...(keepLocalHash ? { passwordHash: data.users[idx].passwordHash } : {}) };
           } else {
             data.users.push(u);
           }

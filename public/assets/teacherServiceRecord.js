@@ -167,6 +167,19 @@
     const [record, setRecord] = useState(initialProfile || null);
     const [loading, setLoading] = useState(!initialProfile);
     const [errorMsg, setErrorMsg] = useState('');
+    const [isEditing, setIsEditing] = useState(false);
+    const [editDraft, setEditDraft] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [saveNotice, setSaveNotice] = useState(null);
+
+    const userRole = (user?.role || '').toUpperCase();
+    const canEdit = Boolean(treasuryCode) && (userRole === 'DEO' || userRole === 'APO' || userRole === 'MEO' || userRole === 'OFFICER');
+
+    useEffect(() => {
+      if (typeof document === 'undefined') return;
+      document.body.classList.add('has-service-record');
+      return () => { document.body.classList.remove('has-service-record'); };
+    }, []);
 
     useEffect(() => {
       if (initialProfile) {
@@ -230,7 +243,92 @@
     }, [user, treasuryCode, initialProfile]);
 
     const handlePrint = () => {
+      if (typeof document !== 'undefined') {
+        document.body.classList.remove('is-printing-directory');
+      }
       window.print();
+    };
+
+    const startEditing = () => {
+      if (!canEdit || !record) return;
+      setEditDraft(JSON.parse(JSON.stringify(record)));
+      setSaveNotice(null);
+      setIsEditing(true);
+    };
+
+    const cancelEditing = () => {
+      setIsEditing(false);
+      setEditDraft(null);
+    };
+
+    const updateDraftField = (section, field, value) => {
+      setEditDraft(prev => {
+        if (!prev) return prev;
+        return { ...prev, [section]: { ...(prev[section] || {}), [field]: value } };
+      });
+    };
+
+    const updateDraftArrayItem = (section, idx, field, value) => {
+      setEditDraft(prev => {
+        if (!prev) return prev;
+        const arr = Array.isArray(prev[section]) ? [...prev[section]] : [];
+        arr[idx] = { ...(arr[idx] || {}), [field]: value };
+        return { ...prev, [section]: arr };
+      });
+    };
+
+    const handleSaveProfile = async (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!canEdit || !editDraft || !treasuryCode) return;
+      setSaving(true);
+      setSaveNotice(null);
+      try {
+        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+          : '';
+        const payload = {
+          personalDetails: editDraft.personalDetails,
+          spouseDetails: editDraft.spouseDetails,
+          residentialDetails: editDraft.residentialDetails,
+          workingDetails: editDraft.workingDetails,
+          academicQualifications: editDraft.academicQualifications,
+          professionalQualifications: editDraft.professionalQualifications,
+          departmentalTests: editDraft.departmentalTests,
+          serviceDetails: editDraft.serviceDetails,
+          promotions: editDraft.promotions,
+          ...(editDraft.serviceDetails || {}),
+          accountNumber: editDraft.bankDetails?.accountNumber,
+          branch: editDraft.bankDetails?.branch,
+          bankName: editDraft.bankDetails?.bankName,
+          ifscCode: editDraft.bankDetails?.ifscCode
+        };
+        const res = await fetch(`${apiBase}/api/teachers/profile/${encodeURIComponent(treasuryCode)}`, {
+          method: 'PUT',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
+              'x-preview-role': user.role,
+              'x-preview-mandal': user.mandal || ''
+            } : {})
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || `Save failed (HTTP ${res.status})`);
+        }
+        if (data.profile) {
+          setRecord(data.profile);
+        }
+        setIsEditing(false);
+        setEditDraft(null);
+        setSaveNotice({ type: 'success', text: data.message || 'Teacher profile updated successfully.' });
+      } catch (err) {
+        setSaveNotice({ type: 'error', text: err.message || 'Failed to save changes.' });
+      } finally {
+        setSaving(false);
+      }
     };
 
     if (loading) {
@@ -308,11 +406,36 @@
             className: 'bg-teal-100/90 text-teal-900 text-[11px] font-bold px-2.5 py-1 rounded-full border border-teal-300 dark:bg-teal-950/80 dark:text-teal-200 dark:border-teal-700/80 flex items-center space-x-1'
           }, [
             React.createElement('span', { key: 'dot' }, '🔒'),
-            React.createElement('span', { key: 't' }, 'Official Record • Verified & View Only')
+            React.createElement('span', { key: 't' }, canEdit ? `Officer Access (${userRole}) • View & Edit` : 'Official Record • Verified & View Only')
           ])
         ]),
 
-        React.createElement('div', { key: 'right', className: 'flex items-center space-x-3' }, [
+        React.createElement('div', { key: 'right', className: 'flex items-center flex-wrap gap-2 sm:space-x-3' }, [
+          canEdit && !isEditing && React.createElement('button', {
+            key: 'btn-edit',
+            type: 'button',
+            onClick: startEditing,
+            className: 'flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition-all cursor-pointer'
+          }, [
+            React.createElement('span', { key: 'icn' }, '✏️'),
+            React.createElement('span', { key: 't' }, 'Edit Profile')
+          ]),
+          canEdit && isEditing && React.createElement('button', {
+            key: 'btn-save',
+            type: 'button',
+            disabled: saving,
+            onClick: handleSaveProfile,
+            className: 'flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition-all cursor-pointer'
+          }, [
+            React.createElement('span', { key: 'icn' }, saving ? '⏳' : '💾'),
+            React.createElement('span', { key: 't' }, saving ? 'Saving...' : 'Save Changes')
+          ]),
+          canEdit && isEditing && React.createElement('button', {
+            key: 'btn-cancel',
+            type: 'button',
+            onClick: cancelEditing,
+            className: `flex items-center space-x-1.5 px-3 py-2 rounded-lg border text-xs font-bold cursor-pointer ${isDark ? 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'}`
+          }, '✕ Cancel'),
           React.createElement('span', {
             key: 'print-tip',
             className: `text-[11px] hidden md:inline font-medium ${isDark ? 'text-teal-300/70' : 'text-teal-700/80'}`
@@ -331,7 +454,135 @@
       // ==============================================================
       // 2. CLEAN MODERN DIGITAL LAYOUT (SEPARATE CARDS WITH COMFORTABLE GAPS)
       // ==============================================================
-      React.createElement('div', {
+      saveNotice && React.createElement('div', {
+        key: 'save-notice',
+        className: `no-print max-w-6xl mx-auto mb-4 p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+          saveNotice.type === 'success'
+            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200'
+            : 'bg-red-50 border-red-300 text-red-800 dark:bg-red-950/60 dark:border-red-700 dark:text-red-200'
+        }`
+      }, [
+        React.createElement('span', { key: 'm' }, saveNotice.text),
+        React.createElement('button', { key: 'x', type: 'button', onClick: () => setSaveNotice(null), className: 'ml-3 opacity-70 hover:opacity-100 cursor-pointer' }, '✕')
+      ]),
+
+      (isEditing && canEdit && editDraft) ? React.createElement('form', {
+        key: 'edit-form-wrapper',
+        onSubmit: handleSaveProfile,
+        className: 'no-print max-w-6xl mx-auto space-y-6'
+      }, [
+        (function () {
+          const inputCls = `w-full px-3 py-2 rounded-lg border text-xs font-semibold focus:outline-none focus:border-teal-500 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300 text-slate-900'}`;
+          const lblCls = `block text-[11px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-teal-300' : 'text-teal-800'}`;
+          const cardCls = `p-5 rounded-2xl border shadow-xs space-y-4 ${isDark ? 'bg-[#0b1f29] border-teal-500/30 text-slate-100' : 'bg-white border-teal-500/25 text-slate-800'}`;
+          const renderInput = (sec, field, label) => React.createElement('div', { key: `${sec}-${field}` }, [
+            React.createElement('label', { key: 'l', className: lblCls }, label),
+            React.createElement('input', {
+              key: 'i',
+              type: 'text',
+              value: (editDraft[sec] && editDraft[sec][field]) || '',
+              onChange: (e) => updateDraftField(sec, field, e.target.value),
+              className: inputCls
+            })
+          ]);
+          return [
+            React.createElement('div', { key: 'ed-a', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'A. Personal Details of the Employee'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3' }, [
+                renderInput('personalDetails', 'teacherName', 'Teacher Name'),
+                renderInput('personalDetails', 'fatherName', 'Father Name'),
+                renderInput('personalDetails', 'aadharNo', 'Aadhar No'),
+                renderInput('personalDetails', 'designation', 'Designation'),
+                renderInput('personalDetails', 'medium', 'Medium'),
+                renderInput('personalDetails', 'gender', 'Gender'),
+                renderInput('personalDetails', 'dateOfBirth', 'Date of Birth'),
+                renderInput('personalDetails', 'caste', 'Caste'),
+                renderInput('personalDetails', 'mobileNumber', 'Mobile No.'),
+                renderInput('personalDetails', 'maritalStatus', 'Marital Status'),
+                renderInput('personalDetails', 'typeOfPhc', 'Type of PHC (OH/HI/VH/NO)'),
+                renderInput('personalDetails', 'phcPercentage', 'PHC Percentage')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-b', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'B. Spouse Details'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3' }, [
+                renderInput('spouseDetails', 'isSpouseGovtEmployee', 'Spouse Govt. Employee (YES/NO)'),
+                renderInput('spouseDetails', 'spouseTreasuryId', 'Spouse Treasury ID'),
+                renderInput('spouseDetails', 'spouseName', 'Spouse Name'),
+                renderInput('spouseDetails', 'spouseDeptName', 'Spouse Dept Name'),
+                renderInput('spouseDetails', 'spouseWorkingPlace', 'Spouse Working Place')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-c', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'C. Residential Details'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3' }, [
+                renderInput('residentialDetails', 'residentialAddress', 'Residential Address'),
+                renderInput('residentialDetails', 'nativeAddress', 'Native Address'),
+                renderInput('residentialDetails', 'nativeConstituency', 'Native Constituency'),
+                renderInput('residentialDetails', 'localDistrict', 'Local District'),
+                renderInput('residentialDetails', 'residentialConstituency', 'Residential Constituency')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-d', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'D. Working Place Details'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3' }, [
+                renderInput('workingDetails', 'newDistrict', 'New District'),
+                renderInput('workingDetails', 'mandal', 'Mandal'),
+                renderInput('workingDetails', 'schoolDiseCode', 'School DISE Code'),
+                renderInput('workingDetails', 'schoolName', 'School Name'),
+                renderInput('workingDetails', 'categoryOfSchool', 'Category of School'),
+                renderInput('workingDetails', 'management', 'Management'),
+                renderInput('workingDetails', 'mediumOfSchool', 'Medium of School'),
+                renderInput('workingDetails', 'hraPercentage', 'HRA Percentage'),
+                renderInput('workingDetails', 'workingArea', 'Working Area')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-h', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'H. Service Details'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3' }, [
+                renderInput('serviceDetails', 'dateOfAppointmentSpecialTeacher', 'DOJ Special Teacher (398)'),
+                renderInput('serviceDetails', 'dateOfFirstAppointment', 'Date of First Appointment'),
+                renderInput('serviceDetails', 'dateOfJoiningFeederCadre', 'DOJ Feeder Cadre'),
+                renderInput('serviceDetails', 'dateOfJoiningPresentCadre', 'DOJ Present Cadre'),
+                renderInput('serviceDetails', 'dateOfJoiningPresentSchool', 'DOJ Present School'),
+                renderInput('serviceDetails', 'appointmentManagement', 'Appointment Management'),
+                renderInput('serviceDetails', 'appointedArea', 'Appointed Area'),
+                renderInput('serviceDetails', 'yearOfDsc', 'Year of DSC'),
+                renderInput('serviceDetails', 'dscListNo', 'DSC List No'),
+                renderInput('serviceDetails', 'rank', 'Rank'),
+                renderInput('serviceDetails', 'interDistrictMutualTransferFrom', 'Inter-Dist / Mutual Transfer From'),
+                renderInput('serviceDetails', 'dojInWngl', 'DOJ in WNGL'),
+                renderInput('serviceDetails', 'go610TransferredDistrict', 'GO 610 Transferred District'),
+                renderInput('serviceDetails', 'sscHandlingSubject', 'SSC Handling Subject'),
+                renderInput('serviceDetails', 'sinceYear', 'Since (Year)'),
+                renderInput('serviceDetails', 'pendingCases', 'Pending Cases')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-i', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'I. Eligible Promotions'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' },
+                (editDraft.promotions || []).map((p, idx) => React.createElement('div', { key: idx }, [
+                  React.createElement('label', { key: 'l', className: lblCls }, p.label || `Promotion-${idx + 1}`),
+                  React.createElement('input', { key: 'i', type: 'text', value: p.designation || '', onChange: (e) => updateDraftArrayItem('promotions', idx, 'designation', e.target.value), className: inputCls })
+                ]))
+              )
+            ]),
+            React.createElement('div', { key: 'ed-j', className: cardCls }, [
+              React.createElement('h3', { key: 'h', className: 'text-sm font-black uppercase text-teal-600 dark:text-teal-300' }, 'J. Bank Account Details'),
+              React.createElement('div', { key: 'g', className: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' }, [
+                renderInput('bankDetails', 'accountNumber', 'Account No.'),
+                renderInput('bankDetails', 'branch', 'Branch'),
+                renderInput('bankDetails', 'bankName', 'Bank Name'),
+                renderInput('bankDetails', 'ifscCode', 'IFSC Code')
+              ])
+            ]),
+            React.createElement('div', { key: 'ed-actions', className: 'flex justify-end gap-3' }, [
+              React.createElement('button', { key: 'c', type: 'button', onClick: cancelEditing, className: `px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${isDark ? 'bg-slate-800 border-slate-600 text-slate-200' : 'bg-white border-slate-300 text-slate-700'}` }, 'Cancel'),
+              React.createElement('button', { key: 's', type: 'submit', disabled: saving, className: 'px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer' }, saving ? 'Saving...' : '💾 Save Changes')
+            ])
+          ];
+        })()
+      ]) : React.createElement('div', {
         key: 'digital-view-wrapper',
         id: 'teacher-service-record-digital',
         className: 'no-print max-w-6xl mx-auto space-y-6'
@@ -427,7 +678,7 @@
             React.createElement(DigitalField, { key: 'f10', label: 'Date of Retirement', value: personal.dateOfRetirement, isDark }),
             React.createElement(DigitalField, { key: 'f11', label: 'Remaining Days to Retire', value: personal.remainingDaysToRetire, isDark }),
             React.createElement(DigitalField, { key: 'f12', label: 'Caste Category', value: personal.caste, isDark }),
-            React.createElement(DigitalField, { key: 'f13', label: 'Registered Mobile No', value: formatVal(personal.mobileNumber), isDark }),
+            React.createElement(DigitalField, { key: 'f13', label: 'Registered Mobile No', value: safeVal(personal.mobileNumber), isDark }),
             React.createElement(DigitalField, { key: 'f14', label: 'Marital Status', value: personal.maritalStatus, isDark }),
             React.createElement(DigitalField, { key: 'f15', label: 'Type of PHC (OH/HH/VH/NO)', value: personal.typeOfPhc, isDark }),
             React.createElement(DigitalField, { key: 'f16', label: 'PHC Percentage', value: personal.phcPercentage, isDark })
@@ -1001,8 +1252,10 @@
 
       // ==============================================================
       // 3. OFFICIAL 2-PAGE A4 DOCUMENT (STRICTLY FOR PRINT / SAVE AS PDF)
+      // Rendered into #service-record-print-root on document.body so #root is completely hidden in print
       // ==============================================================
-      React.createElement('div', {
+      (function () {
+        const printDocNode = React.createElement('div', {
         key: 'document-wrapper',
         id: 'teacher-service-record-document',
         className: 'print-only-doc max-w-5xl mx-auto service-record-paper text-slate-900'
@@ -1052,7 +1305,7 @@
                   React.createElement(PrintCell, { key: 'c1', label: 'TREASURY CODE', value: personal.treasuryCode }),
                   React.createElement(PrintCell, { key: 'c2', label: 'FATHER NAME', value: personal.fatherName }),
                   React.createElement(PrintCell, { key: 'c3', label: 'GENDER', value: personal.gender }),
-                  React.createElement(PrintCell, { key: 'c4', label: 'MOBILE NO', value: formatVal(personal.mobileNumber) }),
+                  React.createElement(PrintCell, { key: 'c4', label: 'MOBILE NO', value: safeVal(personal.mobileNumber) }),
                   React.createElement(PrintCell, { key: 'c5', label: 'PHC PERCENTAGE', value: personal.phcPercentage })
                 ]),
                 React.createElement('tr', { key: 'r2' }, [
@@ -1445,7 +1698,18 @@
             React.createElement('div', { key: 'end', className: 'font-bold text-slate-700' }, 'Page 2 of 2 • End of Official Teacher Service Record')
           ])
         ])
-      ])
+      ]);
+        if (typeof document !== 'undefined' && typeof ReactDOM !== 'undefined' && typeof ReactDOM.createPortal === 'function') {
+          let printRoot = document.getElementById('service-record-print-root');
+          if (!printRoot) {
+            printRoot = document.createElement('div');
+            printRoot.id = 'service-record-print-root';
+            document.body.appendChild(printRoot);
+          }
+          return ReactDOM.createPortal(printDocNode, printRoot);
+        }
+        return printDocNode;
+      })()
     ]);
   }
 
