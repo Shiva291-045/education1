@@ -97,10 +97,16 @@ class Database {
       if (!fs.existsSync(DB_FILE)) {
         this.init();
       }
+      const stat = fs.statSync(DB_FILE);
+      if (this._cache && this._lastMtimeMs === stat.mtimeMs) {
+        return this._cache;
+      }
       const raw = fs.readFileSync(DB_FILE, 'utf8');
       const data = JSON.parse(raw);
       if (!data.sessions) data.sessions = [];
       if (!data.users) data.users = [];
+      this._cache = data;
+      this._lastMtimeMs = stat.mtimeMs;
       return data;
     } catch (err) {
       console.error('Database read error:', err);
@@ -113,10 +119,14 @@ class Database {
       const tempPath = `${DB_FILE}.tmp`;
       fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
       fs.renameSync(tempPath, DB_FILE);
+      this._cache = data;
+      try { this._lastMtimeMs = fs.statSync(DB_FILE).mtimeMs; } catch (_) {}
       return true;
     } catch (err) {
       console.error('Database write error:', err);
       fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+      this._cache = data;
+      try { this._lastMtimeMs = fs.statSync(DB_FILE).mtimeMs; } catch (_) {}
       return true;
     }
   }
@@ -158,6 +168,26 @@ class Database {
   getUserById(id) {
     const data = this.read();
     return data.users.find(u => u.id === id) || null;
+  }
+
+  async getUserByIdAsync(id) {
+    const localUser = this.getUserById(id);
+    if (localUser) return localUser;
+    try {
+      const mongo = require('./mongo');
+      if (mongo.isMongoConnected()) {
+        const remoteUser = await mongo.getUserByIdFromMongo(id);
+        if (remoteUser) {
+          const data = this.read();
+          if (!data.users.some(u => u.id === remoteUser.id)) {
+            data.users.push(remoteUser);
+            this.write(data);
+          }
+          return remoteUser;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   createUser(userData) {
@@ -261,11 +291,34 @@ class Database {
     data.sessions = data.sessions.filter(s => s.expiresAt > now);
     data.sessions.push(session);
     this.write(data);
-    try {
-      const mongo = require('./mongo');
-      mongo.syncSessionToMongo(session);
-    } catch (e) {}
     return session;
+  }
+
+  async createSessionAsync(userId, role, metadata = {}) {
+    const session = this.createSession(userId, role, metadata);
+    const mongo = require('./mongo');
+    if (!mongo.isMongoConnected()) {
+      return session;
+    }
+
+    try {
+      const result = await mongo.syncSessionToMongo(session, { throwOnError: true });
+      if (!result || !result.synced) {
+        throw new Error((result && result.error) || 'MongoDB session write was not acknowledged.');
+      }
+      return session;
+    } catch (err) {
+      // Roll back local session so caller does not treat an unsynced session as persisted to Atlas
+      const data = this.read();
+      if (Array.isArray(data.sessions)) {
+        data.sessions = data.sessions.filter(s => s.sessionId !== session.sessionId);
+        this.write(data);
+      }
+      console.error('[DB] Failed to synchronize session to MongoDB Atlas:', err.message);
+      const syncErr = new Error(`Failed to persist session to database: ${err.message}`);
+      syncErr.code = 'MONGO_SESSION_SYNC_FAILED';
+      throw syncErr;
+    }
   }
 
   getSession(sessionId) {
@@ -281,6 +334,28 @@ class Database {
     return session;
   }
 
+  async getSessionAsync(sessionId) {
+    if (!sessionId) return null;
+    const localSess = this.getSession(sessionId);
+    if (localSess) return localSess;
+    try {
+      const mongo = require('./mongo');
+      if (mongo.isMongoConnected()) {
+        const remoteSess = await mongo.getSessionFromMongo(sessionId);
+        if (remoteSess && remoteSess.expiresAt > Date.now()) {
+          const data = this.read();
+          if (!data.sessions) data.sessions = [];
+          if (!data.sessions.some(s => s.sessionId === remoteSess.sessionId)) {
+            data.sessions.push(remoteSess);
+            this.write(data);
+          }
+          return remoteSess;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   destroySession(sessionId) {
     if (!sessionId) return false;
     const data = this.read();
@@ -291,6 +366,22 @@ class Database {
       const mongo = require('./mongo');
       mongo.removeSessionFromMongo(sessionId);
     } catch (e) {}
+    return true;
+  }
+
+  async destroySessionAsync(sessionId) {
+    if (!sessionId) return false;
+    const data = this.read();
+    if (data.sessions) {
+      data.sessions = data.sessions.filter(s => s.sessionId !== sessionId);
+      this.write(data);
+    }
+    try {
+      const mongo = require('./mongo');
+      if (mongo.isMongoConnected()) {
+        await mongo.removeSessionFromMongo(sessionId);
+      }
+    } catch (_) {}
     return true;
   }
 
@@ -318,9 +409,22 @@ class Database {
               existingClean.mandal !== u.mandal ||
               existingClean.mobileNumber !== u.mobileNumber
             );
+            const localLoginMs = existingClean.lastLogin ? Date.parse(existingClean.lastLogin) || 0 : 0;
+            const remoteLoginMs = u.lastLogin ? Date.parse(u.lastLogin) || 0 : 0;
+
             if (keepLocalOfficial) {
-              usersToPush.push({ ...existingClean });
-              data.users[idx] = { ...u, ...existingClean };
+              const merged = {
+                ...u,
+                ...existingClean,
+                lastLogin: remoteLoginMs > localLoginMs ? u.lastLogin : existingClean.lastLogin
+              };
+              usersToPush.push({ ...merged });
+              data.users[idx] = merged;
+            } else if (localLoginMs > remoteLoginMs) {
+              // Preserve newer local user state and push upward instead of regressing timestamps
+              const merged = { ...u, ...existingClean };
+              usersToPush.push({ ...merged });
+              data.users[idx] = merged;
             } else {
               data.users[idx] = { ...existingClean, ...u };
             }

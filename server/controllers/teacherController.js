@@ -3,7 +3,7 @@ const authConfig = require('../config/authConfig');
 const teacherService = require('../services/teacherService');
 const teacherDirectoryService = require('../services/teacherDirectoryService');
 
-function getSessionUser(req) {
+async function getSessionUser(req, { allowPreview = true } = {}) {
   const fromCookie = authConfig.getCookie(req, 'deo_session_id');
   let sessionId = fromCookie;
   if (!sessionId) {
@@ -14,23 +14,25 @@ function getSessionUser(req) {
   }
 
   if (sessionId) {
-    const session = db.getSession(sessionId);
+    const session = await db.getSessionAsync(sessionId);
     if (session && session.userId) {
-      const user = db.getUserById(session.userId);
+      const user = await db.getUserByIdAsync(session.userId);
       if (user) return user;
     }
   }
 
-  // Check preview role header (used by dashboard role switcher if active)
-  const previewRole = req.headers && req.headers['x-preview-role'];
-  const previewMandal = req.headers && req.headers['x-preview-mandal'];
-  if (previewRole) {
-    return {
-      id: 'PREVIEW-USER',
-      role: previewRole.toUpperCase(),
-      mandal: previewMandal ? previewMandal.toUpperCase() : (previewRole.toUpperCase() === 'MEO' ? 'JANGAON' : null),
-      fullName: `Preview ${previewRole} User`
-    };
+  // Check preview role header only for read-only views (never for write mutations)
+  if (allowPreview) {
+    const previewRole = req.headers && req.headers['x-preview-role'];
+    const previewMandal = req.headers && req.headers['x-preview-mandal'];
+    if (previewRole) {
+      return {
+        id: 'PREVIEW-USER',
+        role: previewRole.toUpperCase(),
+        mandal: previewMandal ? previewMandal.toUpperCase() : (previewRole.toUpperCase() === 'MEO' ? 'JANGAON' : null),
+        fullName: `Preview ${previewRole} User`
+      };
+    }
   }
 
   return null;
@@ -44,7 +46,7 @@ class TeacherController {
    */
   async getServiceRecord(req, res) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -62,7 +64,12 @@ class TeacherController {
         });
       }
 
-      const forPrint = Boolean(req.query && (req.query.print === 'true' || req.query.print === '1'));
+      const urlObj = new URL(req.url || '/', 'http://localhost');
+      const forPrint = Boolean(
+        (req.query && (req.query.print === 'true' || req.query.print === '1')) ||
+        urlObj.searchParams.get('print') === 'true' ||
+        urlObj.searchParams.get('print') === '1'
+      );
       const matchedExcelTeacher = teacherDirectoryService.findTeacherForUser(user);
       const serviceRecord = matchedExcelTeacher
         ? teacherDirectoryService.buildCompleteProfile(matchedExcelTeacher, { maskSensitive: !forPrint })
@@ -119,7 +126,7 @@ class TeacherController {
    */
   async getTeachersDirectory(req, res) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -175,7 +182,7 @@ class TeacherController {
    */
   async getIndividualTeacherProfile(req, res, treasuryCode) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -213,7 +220,7 @@ class TeacherController {
    */
   async updateIndividualTeacherProfile(req, res, treasuryCode) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req, { allowPreview: false });
       if (!user) {
         return res.status(401).json({ success: false, message: "Authentication required." });
       }
@@ -243,7 +250,7 @@ class TeacherController {
    */
   async getRetirements(req, res) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,

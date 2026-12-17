@@ -37,8 +37,14 @@ function getExpectedOrigin(req) {
   return `${proto}://${hostnameFromHostHeader(req)}`;
 }
 
+const DEFAULT_PRODUCTION_ORIGINS = [
+  'https://education1-nu.vercel.app',
+  'https://education1-b10w.onrender.com'
+];
+
 function getExpectedOrigins(req) {
   const origins = [
+    ...DEFAULT_PRODUCTION_ORIGINS,
     ...parseList(process.env.FRONTEND_ORIGIN),
     ...parseList(process.env.CORS_ORIGINS),
     getExpectedOrigin(req)
@@ -57,6 +63,17 @@ function getExpectedOrigins(req) {
 }
 
 function isSameSiteDeployment(req) {
+  const reqOrigin = req && req.headers && req.headers.origin;
+  if (reqOrigin) {
+    try {
+      const originHost = new URL(reqOrigin).hostname.toLowerCase();
+      const requestHost = normalizeRpId(hostnameFromHostHeader(req));
+      if (originHost && requestHost) {
+        return originHost === requestHost;
+      }
+    } catch (_) {}
+  }
+
   const frontend = process.env.FRONTEND_ORIGIN;
   if (!frontend) return true;
   try {
@@ -78,14 +95,25 @@ function isOriginAllowed(origin, req) {
   const normalized = origin.replace(/\/$/, '');
   if (getExpectedOrigins(req).includes(normalized)) return true;
 
-  if (!isProduction()) {
-    try {
-      const originHost = new URL(origin).hostname.toLowerCase();
+  try {
+    const parsed = new URL(origin);
+    const originHost = parsed.hostname.toLowerCase();
+
+    // Allow Vercel preview deployments for this portal unless explicitly disabled
+    if (
+      process.env.ALLOW_VERCEL_PREVIEWS !== 'false' &&
+      parsed.protocol === 'https:' &&
+      /^education1(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(originHost)
+    ) {
+      return true;
+    }
+
+    if (!isProduction()) {
       const requestHost = normalizeRpId(hostnameFromHostHeader(req));
       return originHost === requestHost;
-    } catch {
-      return false;
     }
+  } catch {
+    return false;
   }
   return false;
 }
@@ -97,7 +125,8 @@ function applyCorsHeaders(req, res) {
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie, x-preview-role, x-preview-mandal');
+    res.setHeader('Access-Control-Max-Age', '86400');
     return true;
   }
   if (!origin) {
@@ -106,10 +135,12 @@ function applyCorsHeaders(req, res) {
   return false;
 }
 
-function usesSecureCookies() {
+function usesSecureCookies(req) {
   const sameSite = (process.env.COOKIE_SAMESITE || '').toLowerCase();
   if (sameSite === 'none') return true;
   if (process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1') return true;
+  const protoHeader = req && req.headers && req.headers['x-forwarded-proto'];
+  if (protoHeader && protoHeader.split(',')[0].trim().toLowerCase() === 'https') return true;
   const origin = process.env.FRONTEND_ORIGIN || '';
   return origin.startsWith('https://') || (isProduction() && Boolean(origin));
 }
@@ -129,7 +160,7 @@ function buildCookie(name, value, { maxAgeSeconds = 86400, clear = false, req } 
     `SameSite=${sameSite}`,
     `Max-Age=${clear ? 0 : maxAgeSeconds}`
   ];
-  if (usesSecureCookies() || sameSite.toLowerCase() === 'none') {
+  if (usesSecureCookies(req) || sameSite.toLowerCase() === 'none') {
     parts.push('Secure');
   }
   if (process.env.COOKIE_DOMAIN) {

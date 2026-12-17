@@ -32,6 +32,7 @@ try {
 
   // Portal Data & Statistics Routes
   router.get('/portal-data', (req, res) => authController.portalData(req, res));
+  router.get('/portal/data', (req, res) => authController.portalData(req, res));
   router.get('/official/link-status', (req, res) => authController.linkStatus(req, res));
 
   // Search schools endpoint for "Find a School" search widget

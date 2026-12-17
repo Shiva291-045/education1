@@ -93,12 +93,19 @@
   }
 
   function SchoolStrengthDashboardView({ user, isDark, onBack, previewMandal, onMandalChange, initialTab }) {
+    const userRole = (user?.role || '').toUpperCase();
+    const isDeoOrApo = (userRole === 'DEO' || userRole === 'APO' || userRole === 'OFFICER');
+    const isMeo = (userRole === 'MEO');
+    const isAuthorized = isDeoOrApo || isMeo;
+    const isPreviewMode = (user?.accountStatus === 'PREVIEW_MODE');
+    const assignedMandal = user?.mandal ? user.mandal.toUpperCase() : (previewMandal ? previewMandal.toUpperCase() : (isMeo ? 'JANGAON' : null));
+
     const [loading, setLoading] = useState(true);
     const [dashboardData, setDashboardData] = useState(null);
     const [apiError, setApiError] = useState(null);
 
     // Filters
-    const [selectedMandal, setSelectedMandal] = useState('ALL');
+    const [selectedMandal, setSelectedMandal] = useState(() => (isMeo && assignedMandal ? assignedMandal : 'ALL'));
     const [selectedSchool, setSelectedSchool] = useState('ALL');
     const [selectedManagement, setSelectedManagement] = useState('ALL');
     const [selectedStage, setSelectedStage] = useState('ALL');
@@ -116,12 +123,6 @@
     });
     const [isSaving, setIsSaving] = useState(false);
     const [saveAlert, setSaveAlert] = useState(null);
-
-    const userRole = (user?.role || '').toUpperCase();
-    const isDeoOrApo = (userRole === 'DEO' || userRole === 'APO' || userRole === 'OFFICER');
-    const isMeo = (userRole === 'MEO');
-    const isAuthorized = isDeoOrApo || isMeo;
-    const assignedMandal = user?.mandal ? user.mandal.toUpperCase() : (previewMandal ? previewMandal.toUpperCase() : (isMeo ? 'JANGAON' : null));
 
     // Strict Frontend Access Control: Only authenticated DEO, APO, and authorized MEO officers
     if (!isAuthorized) {
@@ -169,32 +170,32 @@
         const headers = {
           'Content-Type': 'application/json'
         };
-        if (user?.sessionId) {
-          headers['Authorization'] = `Bearer ${user.sessionId}`;
-        }
-        if (userRole) {
+        if (isPreviewMode && userRole) {
           headers['x-preview-role'] = userRole;
-        }
-        if (assignedMandal) {
-          headers['x-preview-mandal'] = assignedMandal;
+          if (assignedMandal) {
+            headers['x-preview-mandal'] = assignedMandal;
+          }
         }
 
-        const res = await fetch(`/api/schools/information?${queryParams.toString()}`, {
-          method: 'GET',
-          headers
-        });
+        const path = `/api/schools/information?${queryParams.toString()}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, { method: 'GET', headers, clearOn401: !isPreviewMode })
+          : await (async () => {
+              const r = await fetch(path, { method: 'GET', headers, credentials: 'include' });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
 
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          throw new Error(json.message || `Failed to fetch data (${res.status})`);
+        const json = result.data || {};
+        if (!result.ok || !json.success) {
+          throw new Error(json.message || `Failed to fetch data (${result.status})`);
         }
 
         setDashboardData(json);
 
         // If MEO, lock selected mandal to assigned mandal
-        if (json.isRestrictedToMandal && json.userMandal) {
+        if (json.isRestrictedToMandal && json.userMandal && selectedMandal !== json.userMandal) {
           setSelectedMandal(json.userMandal);
-        } else if (isMeo && assignedMandal) {
+        } else if (isMeo && assignedMandal && selectedMandal !== assignedMandal) {
           setSelectedMandal(assignedMandal);
         }
       } catch (err) {
@@ -244,22 +245,29 @@
       setIsSaving(true);
       setSaveAlert(null);
       try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (user?.sessionId) headers['Authorization'] = `Bearer ${user.sessionId}`;
-        if (userRole) headers['x-preview-role'] = userRole;
-        if (assignedMandal) headers['x-preview-mandal'] = assignedMandal;
-        if (assignedMandal) headers['x-preview-mandal'] = assignedMandal;
-
+        if (isPreviewMode) {
+          throw new Error('Preview mode is read-only. Please log in with an authorized official account to save changes.');
+        }
         const mandalName = encodeURIComponent(editModal.record.mandal);
-        const res = await fetch(`/api/schools/information/mandal/${mandalName}`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify(editModal.values)
-        });
+        const path = `/api/schools/information/mandal/${mandalName}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, {
+              method: 'PUT',
+              body: JSON.stringify(editModal.values)
+            })
+          : await (async () => {
+              const r = await fetch(path, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(editModal.values)
+              });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
 
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          throw new Error(json.message || `Save failed (${res.status})`);
+        const json = result.data || {};
+        if (!result.ok || !json.success) {
+          throw new Error(json.message || `Save failed (${result.status})`);
         }
 
         setSaveAlert({ type: 'success', text: json.message || "✓ Mandal data successfully saved." });
@@ -281,25 +289,38 @@
       setIsSaving(true);
       setSaveAlert(null);
       try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (user?.sessionId) headers['Authorization'] = `Bearer ${user.sessionId}`;
-        if (userRole) headers['x-preview-role'] = userRole;
-
+        if (isPreviewMode) {
+          throw new Error('Preview mode is read-only. Please log in with an authorized official account to save changes.');
+        }
         const mandalParam = isMeo ? (assignedMandal || '') : (selectedMandal && selectedMandal !== 'ALL' ? selectedMandal : '');
         const queryStr = mandalParam ? `?mandal=${encodeURIComponent(mandalParam)}` : '';
-        const res = await fetch(`/api/schools/information/district/${editModal.record.code}${queryStr}`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify({
-            schoolsCount: editModal.values.schoolsCount,
-            stages: editModal.values.stages,
-            mandal: mandalParam
-          })
-        });
+        const path = `/api/schools/information/district/${editModal.record.code}${queryStr}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, {
+              method: 'PUT',
+              body: JSON.stringify({
+                schoolsCount: editModal.values.schoolsCount,
+                stages: editModal.values.stages,
+                mandal: mandalParam
+              })
+            })
+          : await (async () => {
+              const r = await fetch(path, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                  schoolsCount: editModal.values.schoolsCount,
+                  stages: editModal.values.stages,
+                  mandal: mandalParam
+                })
+              });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
 
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          throw new Error(json.message || `Save failed (${res.status})`);
+        const json = result.data || {};
+        if (!result.ok || !json.success) {
+          throw new Error(json.message || `Save failed (${result.status})`);
         }
 
         setSaveAlert({ type: 'success', text: json.message || "✓ District particulars successfully saved." });
@@ -513,6 +534,30 @@
             }`
           }, isMeo ? `${assignedMandal} MANDAL ONLY • 🔐 PROTECTED` : 'DISTRICT ALL MANDALS • AUTHORIZED')
         ])
+      ]),
+
+      // API Error Alert & Loading Banner (never hide failures)
+      apiError && h('div', {
+        key: 'api-error-banner',
+        className: 'p-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2'
+      }, [
+        h('span', { key: 'msg' }, `⚠️ ${apiError}`),
+        h('button', {
+          key: 'retry',
+          type: 'button',
+          onClick: fetchData,
+          className: 'px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer'
+        }, 'Retry')
+      ]),
+
+      loading && h('div', {
+        key: 'loading-banner',
+        className: `p-3 rounded-xl border text-xs font-semibold flex items-center space-x-2 ${
+          isDark ? 'bg-slate-800/70 border-slate-700 text-sky-300' : 'bg-sky-50 border-sky-200 text-[#0c4a7e]'
+        }`
+      }, [
+        h('span', { key: 'spin', className: 'w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin' }),
+        h('span', { key: 'txt' }, 'Loading school strength records from database...')
       ]),
 
       // 3. STATISTIC CARDS (ATTRACTIVE BOXES)

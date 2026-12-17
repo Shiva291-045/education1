@@ -290,8 +290,10 @@ async function removeUserFromMongo(userId) {
   }
 }
 
-async function syncSessionToMongo(sessionDoc) {
-  if (!mongoDb || !sessionDoc || !sessionDoc.sessionId) return;
+async function syncSessionToMongo(sessionDoc, { throwOnError = false } = {}) {
+  if (!mongoDb || !sessionDoc || !sessionDoc.sessionId) {
+    return { synced: false, skipped: true };
+  }
   try {
     const col = mongoDb.collection('sessions');
     const cleanDoc = stripMongoId(sessionDoc);
@@ -299,8 +301,45 @@ async function syncSessionToMongo(sessionDoc) {
       () => col.updateOne({ sessionId: sessionDoc.sessionId }, { $set: cleanDoc }, { upsert: true }),
       'syncSessionToMongo'
     );
+    return { synced: true };
   } catch (err) {
     console.error('[MongoDB] Error saving session to Atlas:', err.message);
+    if (throwOnError) {
+      throw err;
+    }
+    return { synced: false, error: err.message };
+  }
+}
+
+async function getSessionFromMongo(sessionId) {
+  if (!mongoDb || !sessionId) return null;
+  try {
+    const col = mongoDb.collection('sessions');
+    const doc = await withMongoRetry(
+      () => col.findOne({ sessionId, expiresAt: { $gt: Date.now() } }),
+      'getSessionFromMongo'
+    );
+    return stripMongoId(doc);
+  } catch (err) {
+    console.warn('[MongoDB] Error fetching session from Atlas:', err.message);
+    return null;
+  }
+}
+
+async function getUserByIdFromMongo(userId) {
+  if (!mongoDb || !userId) return null;
+  try {
+    const col = mongoDb.collection('users');
+    const doc = await withMongoRetry(
+      () => col.findOne({ id: userId }),
+      'getUserByIdFromMongo'
+    );
+    if (!doc) return null;
+    const { passkeys, ...clean } = stripMongoId(doc);
+    return clean;
+  } catch (err) {
+    console.warn('[MongoDB] Error fetching user from Atlas:', err.message);
+    return null;
   }
 }
 
@@ -739,8 +778,10 @@ module.exports = {
   stripMongoId,
   syncUserToMongo,
   syncUsersUpToMongo,
+  getUserByIdFromMongo,
   removeUserFromMongo,
   syncSessionToMongo,
+  getSessionFromMongo,
   removeSessionFromMongo,
   syncTeacherRecordToMongo,
   getTeacherRecordFromMongo,

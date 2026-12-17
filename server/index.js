@@ -245,6 +245,7 @@ function startNativeHttpServer() {
 
     // API Routing
     if (pathname.startsWith('/api/')) {
+      req.query = Object.fromEntries(urlObj.searchParams.entries());
       req.body = await parseBody();
 
       // Teacher Login
@@ -316,7 +317,7 @@ function startNativeHttpServer() {
         }
       }
 
-      if (pathname === '/api/portal-data' && req.method === 'GET') {
+      if ((pathname === '/api/portal-data' || pathname === '/api/portal/data') && req.method === 'GET') {
         await authController.portalData(req, mockRes);
         return;
       }

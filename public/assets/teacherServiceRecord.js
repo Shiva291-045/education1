@@ -192,41 +192,51 @@
         setLoading(true);
         setErrorMsg('');
         try {
-          const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-            ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-            : '';
-
           const isGuestPreview = (!user || user.accountStatus === 'PREVIEW_MODE');
           const endpoint = treasuryCode
-            ? `${apiBase}/api/teachers/profile/${encodeURIComponent(treasuryCode)}`
+            ? `/api/teachers/profile/${encodeURIComponent(treasuryCode)}`
             : isGuestPreview
-            ? `${apiBase}/api/teacher/preview-record`
-            : `${apiBase}/api/teacher/service-record`;
+            ? '/api/teacher/preview-record'
+            : '/api/teacher/service-record';
+          const headers = user?.accountStatus === 'PREVIEW_MODE' ? {
+            'x-preview-role': user.role,
+            'x-preview-mandal': user.mandal || ''
+          } : {};
 
-          const res = await fetch(endpoint, {
-            credentials: 'include',
-            headers: {
-              ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-                'x-preview-role': user.role,
-                'x-preview-mandal': user.mandal || ''
-              } : {})
-            }
-          });
-          const data = await res.json();
+          const result = window.portalFetch
+            ? await window.portalFetch(endpoint, { method: 'GET', headers, clearOn401: !isGuestPreview })
+            : await (async () => {
+                const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+                  ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+                  : '';
+                const r = await fetch(`${apiBase}${endpoint}`, { credentials: 'include', headers });
+                return { ok: r.ok, status: r.status, data: await r.json() };
+              })();
+          const data = result.data || {};
 
           if (isMounted) {
-            if (data.success && (data.profile || data.serviceRecord)) {
+            if (result.ok && data.success && (data.profile || data.serviceRecord)) {
               setRecord(data.profile || data.serviceRecord);
             } else if (treasuryCode) {
-              setErrorMsg(data.message || `Unable to load teacher profile (HTTP ${res.status}).`);
-            } else {
-              const fallback = await fetch(`${apiBase}/api/teacher/preview-record`);
-              const fbData = await fallback.json();
-              if (fbData.success && (fbData.profile || fbData.serviceRecord)) {
+              setErrorMsg(data.message || `Unable to load teacher profile (HTTP ${result.status}).`);
+            } else if (isGuestPreview) {
+              const fbResult = window.portalFetch
+                ? await window.portalFetch('/api/teacher/preview-record', { method: 'GET', clearOn401: false })
+                : await (async () => {
+                    const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+                      ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+                      : '';
+                    const r = await fetch(`${apiBase}/api/teacher/preview-record`, { credentials: 'include' });
+                    return { ok: r.ok, status: r.status, data: await r.json() };
+                  })();
+              const fbData = fbResult.data || {};
+              if (fbResult.ok && fbData.success && (fbData.profile || fbData.serviceRecord)) {
                 setRecord(fbData.profile || fbData.serviceRecord);
               } else {
                 setErrorMsg(data.message || "Failed to load Individual Teacher Profile.");
               }
+            } else {
+              setErrorMsg(data.message || `Unable to load Teacher Service Record (HTTP ${result.status}).`);
             }
           }
         } catch (err) {
@@ -283,9 +293,6 @@
       setSaving(true);
       setSaveNotice(null);
       try {
-        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-          : '';
         const payload = {
           personalDetails: editDraft.personalDetails,
           spouseDetails: editDraft.spouseDetails,
@@ -302,21 +309,27 @@
           bankName: editDraft.bankDetails?.bankName,
           ifscCode: editDraft.bankDetails?.ifscCode
         };
-        const res = await fetch(`${apiBase}/api/teachers/profile/${encodeURIComponent(treasuryCode)}`, {
-          method: 'PUT',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-              'x-preview-role': user.role,
-              'x-preview-mandal': user.mandal || ''
-            } : {})
-          },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.message || `Save failed (HTTP ${res.status})`);
+        const path = `/api/teachers/profile/${encodeURIComponent(treasuryCode)}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, {
+              method: 'PUT',
+              body: JSON.stringify(payload)
+            })
+          : await (async () => {
+              const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+                ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+                : '';
+              const r = await fetch(`${apiBase}${path}`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
+        const data = result.data || {};
+        if (!result.ok || !data.success) {
+          throw new Error(data.message || `Save failed (HTTP ${result.status})`);
         }
         if (data.profile) {
           setRecord(data.profile);

@@ -2,7 +2,7 @@ const db = require('../db');
 const authConfig = require('../config/authConfig');
 const schoolStrengthService = require('../services/schoolStrengthService');
 
-function getSessionUser(req) {
+async function getSessionUser(req, { allowPreview = true } = {}) {
   const fromCookie = authConfig.getCookie(req, 'deo_session_id');
   let sessionId = fromCookie;
   if (!sessionId) {
@@ -13,23 +13,25 @@ function getSessionUser(req) {
   }
 
   if (sessionId) {
-    const session = db.getSession(sessionId);
+    const session = await db.getSessionAsync(sessionId);
     if (session && session.userId) {
-      const user = db.getUserById(session.userId);
+      const user = await db.getUserByIdAsync(session.userId);
       if (user) return user;
     }
   }
 
-  // Check preview role header (used by dashboard role switcher if active)
-  const previewRole = req.headers['x-preview-role'];
-  const previewMandal = req.headers['x-preview-mandal'];
-  if (previewRole) {
-    return {
-      id: 'PREVIEW-USER',
-      role: previewRole.toUpperCase(),
-      mandal: previewMandal ? previewMandal.toUpperCase() : (previewRole.toUpperCase() === 'MEO' ? 'JANGAON' : null),
-      fullName: `Preview ${previewRole} User`
-    };
+  // Check preview role header only for read-only views (never for write mutations)
+  if (allowPreview) {
+    const previewRole = req.headers['x-preview-role'];
+    const previewMandal = req.headers['x-preview-mandal'];
+    if (previewRole) {
+      return {
+        id: 'PREVIEW-USER',
+        role: previewRole.toUpperCase(),
+        mandal: previewMandal ? previewMandal.toUpperCase() : (previewRole.toUpperCase() === 'MEO' ? 'JANGAON' : null),
+        fullName: `Preview ${previewRole} User`
+      };
+    }
   }
 
   return null;
@@ -42,7 +44,7 @@ class SchoolStrengthController {
    */
   async getStrengthDashboard(req, res) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -85,7 +87,7 @@ class SchoolStrengthController {
    */
   async getMandalStrength(req, res, mandalParam) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req);
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -130,7 +132,7 @@ class SchoolStrengthController {
    */
   async updateMandal(req, res, mandalParam) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req, { allowPreview: false });
       if (!user) {
         return res.status(401).json({
           success: false,
@@ -165,7 +167,7 @@ class SchoolStrengthController {
    */
   async updateDistrict(req, res, codeParam) {
     try {
-      const user = getSessionUser(req);
+      const user = await getSessionUser(req, { allowPreview: false });
       if (!user) {
         return res.status(401).json({
           success: false,

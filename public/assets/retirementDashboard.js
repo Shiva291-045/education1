@@ -39,10 +39,15 @@
     // View mode: 'THIS_MONTH' | 'EVERY_MONTH' | 'THIS_YEAR' | 'EVERY_YEAR' | 'UPCOMING' | 'RETIRED'
     const [activeMode, setActiveMode] = useState('UPCOMING');
 
+    const userRole = (user?.role || '').toUpperCase();
+    const isMeo = (userRole === 'MEO');
+    const isPreviewMode = (user?.accountStatus === 'PREVIEW_MODE');
+    const userMandal = user?.mandal ? user.mandal.toUpperCase() : null;
+
     // Filter states
     const [selectedYear, setSelectedYear] = useState(currentYear);
     const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-    const [selectedMandal, setSelectedMandal] = useState('ALL');
+    const [selectedMandal, setSelectedMandal] = useState(() => (isMeo && userMandal ? userMandal : 'ALL'));
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -50,19 +55,11 @@
     // Selected teacher for viewing profile modal/view
     const [selectedTeacherCode, setSelectedTeacherCode] = useState(null);
 
-    const userRole = (user?.role || '').toUpperCase();
-    const isMeo = (userRole === 'MEO');
-    const userMandal = user?.mandal ? user.mandal.toUpperCase() : null;
-
     // Fetch retirements from backend with full dataset for current mode/filter to enable instant dynamic pagination
     const fetchRetirements = async () => {
       setLoading(true);
       setApiError(null);
       try {
-        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-          : '';
-
         const params = new URLSearchParams();
         params.set('mode', activeMode);
         params.set('year', String(selectedYear));
@@ -76,25 +73,30 @@
         params.set('page', '1');
         params.set('limit', 'all');
 
-        const res = await fetch(`${apiBase}/api/teachers/retirements?${params.toString()}`, {
-          credentials: 'include',
-          headers: {
-            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-              'x-preview-role': user.role,
-              'x-preview-mandal': user.mandal || ''
-            } : {})
-          }
-        });
+        const headers = isPreviewMode ? {
+          'x-preview-role': user.role,
+          'x-preview-mandal': user.mandal || ''
+        } : {};
+        const path = `/api/teachers/retirements?${params.toString()}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, { method: 'GET', headers, clearOn401: !isPreviewMode })
+          : await (async () => {
+              const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+                ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+                : '';
+              const r = await fetch(`${apiBase}${path}`, { credentials: 'include', headers });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
 
-        const data = await res.json();
-        if (data.success) {
+        const data = result.data || {};
+        if (result.ok && data.success) {
           setRetData(data);
           setCurrentPage(1);
         } else {
-          setApiError(data.message || 'Failed to retrieve retirement data.');
+          setApiError(data.message || `Failed to retrieve retirement data (HTTP ${result.status}).`);
         }
       } catch (err) {
-        setApiError('Network error connecting to retirement service: ' + err.message);
+        setApiError(err.message || 'Network error connecting to retirement service.');
       } finally {
         setLoading(false);
       }
@@ -502,8 +504,16 @@
 
       // API Error alert
       apiError && h('div', {
-        className: 'p-4 rounded-xl text-xs font-semibold bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900'
-      }, `⚠️ ${apiError}`),
+        className: 'p-4 rounded-xl text-xs font-semibold bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2'
+      }, [
+        h('span', { key: 'msg' }, `⚠️ ${apiError}`),
+        h('button', {
+          key: 'retry',
+          type: 'button',
+          onClick: fetchRetirements,
+          className: 'px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer'
+        }, 'Retry')
+      ]),
 
       // Main Data Table Card Container
       h('div', {

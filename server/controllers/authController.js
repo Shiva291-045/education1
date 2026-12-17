@@ -28,6 +28,31 @@ function clearSessionCookie(res, req) {
   authConfig.appendSetCookie(res, authConfig.buildCookie('deo_session_id', '', { clear: true, req }));
 }
 
+const MANDAL_ALIAS_MAP = {
+  'GHANPUR STN': 'GANPUR (STN)',
+  'GHANPUR_STN': 'GANPUR (STN)',
+  'GANPUR (STN)': 'GANPUR (STN)',
+  'PALAKURTHY': 'PALAKURTHI',
+  'PALAKURTHI': 'PALAKURTHI',
+  'RAGHUNATHPALLY': 'RAGHUNATHPALLE',
+  'RAGHUNATHPALLE': 'RAGHUNATHPALLE',
+  'BACHANNAPET': 'BACHANNAPETA',
+  'BACHANNAPETA': 'BACHANNAPETA',
+  'DEVARUPPALA': 'DEVARUPPULA',
+  'DEVARUPPULA': 'DEVARUPPULA',
+  'TARIGOPOULA': 'THARIGOPPULA',
+  'THARIGOPPULA': 'THARIGOPPULA',
+  'JAFFERGADH': 'ZAFFERGADH',
+  'ZAFARGADH': 'ZAFFERGADH',
+  'ZAFFERGADH': 'ZAFFERGADH'
+};
+
+function normalizeMandalValue(m) {
+  if (!m) return null;
+  const clean = String(m).trim().toUpperCase();
+  return MANDAL_ALIAS_MAP[clean] || clean;
+}
+
 class AuthController {
   /**
    * POST /api/auth/register
@@ -54,11 +79,11 @@ class AuthController {
         });
       }
 
-      const validRoles = ['APO', 'DEO', 'MEO'];
+      const validRoles = ['APO', 'DEO', 'MEO', 'Officer'];
       if (!role || !validRoles.includes(role)) {
         return res.status(400).json({
           success: false,
-          message: "Please select an authorized administrative role (APO, DEO, or MEO)."
+          message: "Please select an authorized administrative role (APO, DEO, MEO, or Officer)."
         });
       }
 
@@ -109,13 +134,17 @@ class AuthController {
         fullName,
         role,
         mobileNumber: cleanMobile,
-        mandal: role === 'MEO' ? (mandal || 'JANGAON').trim().toUpperCase() : null,
+        mandal: role === 'MEO' ? normalizeMandalValue(mandal || 'JANGAON') : null,
         passwordHash,
         accountStatus: 'ACTIVE'
       });
 
-      // 4. Create authenticated session
-      const session = db.createSession(newUser.id, newUser.role, { authMethod: 'password' });
+      // 4. Create & persist authenticated session in local store + MongoDB Atlas
+      try {
+        const mongo = require('../mongo');
+        if (mongo.isMongoConnected()) await mongo.syncUserToMongo(newUser);
+      } catch (_) {}
+      const session = await db.createSessionAsync(newUser.id, newUser.role, { authMethod: 'password' });
       setSessionCookie(res, session.sessionId, req);
 
       return res.status(201).json({
@@ -126,7 +155,10 @@ class AuthController {
       });
     } catch (err) {
       console.error('Error in register:', err);
-      return res.status(500).json({ success: false, message: "Registration failed due to server error." });
+      const message = err && err.code === 'MONGO_SESSION_SYNC_FAILED'
+        ? "Account created, but session persistence to database failed. Please try logging in again."
+        : "Registration failed due to server error.";
+      return res.status(500).json({ success: false, message });
     }
   }
 
@@ -156,11 +188,15 @@ class AuthController {
 
       const employee = verification.employee;
 
-      // Upsert teacher user in database
+      // Upsert teacher user in database + persist to MongoDB Atlas
       const user = db.upsertTeacherUser(employee);
+      try {
+        const mongo = require('../mongo');
+        if (mongo.isMongoConnected()) await mongo.syncUserToMongo(user);
+      } catch (_) {}
 
-      // Create session
-      const session = db.createSession(user.id, 'Teacher', { authMethod: 'teacher_credentials' });
+      // Create & persist session
+      const session = await db.createSessionAsync(user.id, 'Teacher', { authMethod: 'teacher_credentials' });
       setSessionCookie(res, session.sessionId, req);
 
       const updatedUser = db.getUserById(user.id);
@@ -173,7 +209,10 @@ class AuthController {
       });
     } catch (err) {
       console.error('Error in teacherLogin:', err);
-      return res.status(500).json({ success: false, message: "Teacher login failed due to server error." });
+      const message = err && err.code === 'MONGO_SESSION_SYNC_FAILED'
+        ? "Teacher session could not be persisted to database. Please try again."
+        : "Teacher login failed due to server error.";
+      return res.status(500).json({ success: false, message });
     }
   }
 
@@ -216,10 +255,13 @@ class AuthController {
         });
       }
 
-      db.updateUserLastLogin(user.id);
-      const updatedUser = db.getUserById(user.id);
+      const updatedUser = db.updateUserLastLogin(user.id) || db.getUserById(user.id);
+      try {
+        const mongo = require('../mongo');
+        if (mongo.isMongoConnected()) await mongo.syncUserToMongo(updatedUser);
+      } catch (_) {}
 
-      const session = db.createSession(updatedUser.id, updatedUser.role, { authMethod: 'password' });
+      const session = await db.createSessionAsync(updatedUser.id, updatedUser.role, { authMethod: 'password' });
       setSessionCookie(res, session.sessionId, req);
 
       return res.status(200).json({
@@ -230,7 +272,10 @@ class AuthController {
       });
     } catch (err) {
       console.error('Error in login:', err);
-      return res.status(500).json({ success: false, message: "Login failed due to server error." });
+      const message = err && err.code === 'MONGO_SESSION_SYNC_FAILED'
+        ? "Login session could not be persisted to database. Please try again."
+        : "Login failed due to server error.";
+      return res.status(500).json({ success: false, message });
     }
   }
 
@@ -245,12 +290,12 @@ class AuthController {
         return res.status(401).json({ success: false, message: "No active session." });
       }
 
-      const session = db.getSession(sessionId);
+      const session = await db.getSessionAsync(sessionId);
       if (!session) {
         return res.status(401).json({ success: false, message: "Session expired or invalid. Please login again." });
       }
 
-      const user = db.getUserById(session.userId);
+      const user = await db.getUserByIdAsync(session.userId);
       if (!user) {
         return res.status(404).json({ success: false, message: "User not found." });
       }
@@ -273,7 +318,7 @@ class AuthController {
     try {
       const sessionId = getSessionIdFromReq(req);
       if (sessionId) {
-        db.destroySession(sessionId);
+        await db.destroySessionAsync(sessionId);
       }
       clearSessionCookie(res, req);
       return res.status(200).json({
@@ -294,7 +339,7 @@ class AuthController {
       if (!sessionId) {
         return res.status(401).json({ success: false, message: "Unauthorized." });
       }
-      const session = db.getSession(sessionId);
+      const session = await db.getSessionAsync(sessionId);
       if (!session) {
         return res.status(401).json({ success: false, message: "Session expired." });
       }

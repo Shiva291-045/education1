@@ -25,8 +25,16 @@
     const [teachersData, setTeachersData] = useState({ teachers: [], total: 0, filterOptions: {} });
     const [apiError, setApiError] = useState(null);
 
+    const userRole = (user?.role || '').toUpperCase();
+    const isTeacher = (userRole === 'TEACHER');
+    const isDeoOrApo = (userRole === 'DEO' || userRole === 'APO' || userRole === 'OFFICER');
+    const isMeo = (userRole === 'MEO');
+    const isAuthorized = isDeoOrApo || isMeo;
+    const isPreviewMode = (user?.accountStatus === 'PREVIEW_MODE');
+    const userMandal = user?.mandal ? user.mandal.toUpperCase() : (isMeo ? 'JANGAON' : null);
+
     // Filter and search state
-    const [selectedMandal, setSelectedMandal] = useState('ALL');
+    const [selectedMandal, setSelectedMandal] = useState(() => (isMeo && userMandal ? userMandal : 'ALL'));
     const [selectedDesignation, setSelectedDesignation] = useState('ALL');
     const [selectedGender, setSelectedGender] = useState('ALL');
     const [selectedCaste, setSelectedCaste] = useState('ALL');
@@ -42,13 +50,6 @@
 
     // Individual Teacher Profile view state
     const [selectedTeacherCode, setSelectedTeacherCode] = useState(null);
-
-    const userRole = (user?.role || '').toUpperCase();
-    const isTeacher = (userRole === 'TEACHER');
-    const isDeoOrApo = (userRole === 'DEO' || userRole === 'APO' || userRole === 'OFFICER');
-    const isMeo = (userRole === 'MEO');
-    const isAuthorized = isDeoOrApo || isMeo;
-    const userMandal = user?.mandal ? user.mandal.toUpperCase() : (isMeo ? 'JANGAON' : null);
 
     const buildFilterParams = (extra = {}) => {
       const params = new URLSearchParams();
@@ -79,26 +80,28 @@
       setLoading(true);
       setApiError(null);
       try {
-        const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-          ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-          : '';
-
         const params = buildFilterParams({ page: currentPage, limit: itemsPerPage });
+        const headers = {
+          'Content-Type': 'application/json',
+          ...(isPreviewMode ? {
+            'x-preview-role': user.role,
+            'x-preview-mandal': user.mandal || ''
+          } : {})
+        };
+        const path = `/api/teachers?${params.toString()}`;
+        const result = window.portalFetch
+          ? await window.portalFetch(path, { method: 'GET', headers, clearOn401: !isPreviewMode })
+          : await (async () => {
+              const apiBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+                ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+                : '';
+              const r = await fetch(`${apiBase}${path}`, { credentials: 'include', headers });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
 
-        const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-              'x-preview-role': user.role,
-              'x-preview-mandal': user.mandal || ''
-            } : {})
-          }
-        });
-
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          throw new Error(json.message || `Error ${res.status}: Failed to fetch teachers`);
+        const json = result.data || {};
+        if (!result.ok || !json.success) {
+          throw new Error(json.message || `Error ${result.status}: Failed to fetch teachers`);
         }
 
         setTeachersData(json);
@@ -321,19 +324,22 @@
                 activeFiltersSummary: filterSummary,
                 fetchFiltered: async () => {
                   const params = buildFilterParams({ all: 'true', limit: 'all' });
-
-                  const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
-                    credentials: 'include',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-                        'x-preview-role': user.role,
-                        'x-preview-mandal': user.mandal || ''
-                      } : {})
-                    }
-                  });
-                  const json = await res.json();
-                  if (!res.ok || !json.success) throw new Error(json.message || 'Failed to fetch filtered teachers');
+                  const headers = {
+                    'Content-Type': 'application/json',
+                    ...(isPreviewMode ? {
+                      'x-preview-role': user.role,
+                      'x-preview-mandal': user.mandal || ''
+                    } : {})
+                  };
+                  const path = `/api/teachers?${params.toString()}`;
+                  const result = window.portalFetch
+                    ? await window.portalFetch(path, { method: 'GET', headers, clearOn401: !isPreviewMode })
+                    : await (async () => {
+                        const r = await fetch(`${apiBase}${path}`, { credentials: 'include', headers });
+                        return { ok: r.ok, status: r.status, data: await r.json() };
+                      })();
+                  const json = result.data || {};
+                  if (!result.ok || !json.success) throw new Error(json.message || 'Failed to fetch filtered teachers');
                   return json.teachers || [];
                 },
                 fetchAll: async () => {
@@ -343,19 +349,22 @@
                   }
                   params.append('all', 'true');
                   params.append('limit', 'all');
-
-                  const res = await fetch(`${apiBase}/api/teachers?${params.toString()}`, {
-                    credentials: 'include',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      ...(user?.accountStatus === 'PREVIEW_MODE' ? {
-                        'x-preview-role': user.role,
-                        'x-preview-mandal': user.mandal || ''
-                      } : {})
-                    }
-                  });
-                  const json = await res.json();
-                  if (!res.ok || !json.success) throw new Error(json.message || 'Failed to fetch all teachers');
+                  const headers = {
+                    'Content-Type': 'application/json',
+                    ...(isPreviewMode ? {
+                      'x-preview-role': user.role,
+                      'x-preview-mandal': user.mandal || ''
+                    } : {})
+                  };
+                  const path = `/api/teachers?${params.toString()}`;
+                  const result = window.portalFetch
+                    ? await window.portalFetch(path, { method: 'GET', headers, clearOn401: !isPreviewMode })
+                    : await (async () => {
+                        const r = await fetch(`${apiBase}${path}`, { credentials: 'include', headers });
+                        return { ok: r.ok, status: r.status, data: await r.json() };
+                      })();
+                  const json = result.data || {};
+                  if (!result.ok || !json.success) throw new Error(json.message || 'Failed to fetch all teachers');
                   return json.teachers || [];
                 },
                 columns: teacherColumns
@@ -811,8 +820,16 @@
 
         // Error Notice
         apiError && h('div', {
-          className: 'p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold'
-        }, `⚠️ ${apiError}`),
+          className: 'p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2'
+        }, [
+          h('span', { key: 'msg' }, `⚠️ ${apiError}`),
+          h('button', {
+            key: 'retry',
+            type: 'button',
+            onClick: fetchTeachers,
+            className: 'px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer'
+          }, 'Retry')
+        ]),
 
         // The Table
         h('div', { className: 'overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700' }, [

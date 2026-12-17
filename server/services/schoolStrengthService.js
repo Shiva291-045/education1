@@ -9,14 +9,28 @@ try {
 
 const MANDAL_MAPPINGS = {
   'GHANPUR STN': 'GANPUR (STN)',
+  'GHANPUR_STN': 'GANPUR (STN)',
   'GANPUR (STN)': 'GANPUR (STN)',
   'PALAKURTHY': 'PALAKURTHI',
   'PALAKURTHI': 'PALAKURTHI',
   'RAGHUNATHPALLY': 'RAGHUNATHPALLE',
   'RAGHUNATHPALLE': 'RAGHUNATHPALLE',
   'BACHANNAPET': 'BACHANNAPETA',
-  'BACHANNAPETA': 'BACHANNAPETA'
+  'BACHANNAPETA': 'BACHANNAPETA',
+  'DEVARUPPALA': 'DEVARUPPULA',
+  'DEVARUPPULA': 'DEVARUPPULA',
+  'TARIGOPOULA': 'THARIGOPPULA',
+  'THARIGOPPULA': 'THARIGOPPULA',
+  'JAFFERGADH': 'ZAFFERGADH',
+  'ZAFARGADH': 'ZAFFERGADH',
+  'ZAFFERGADH': 'ZAFFERGADH'
 };
+
+function normalizeMandalKey(m) {
+  if (!m) return '';
+  const clean = String(m).trim().toUpperCase();
+  return MANDAL_MAPPINGS[clean] || clean;
+}
 
 const OFFICIAL_12_MANDALS = [
   "BACHANNAPETA", "CHILPUR", "DEVARUPPULA", "GANPUR (STN)",
@@ -688,6 +702,10 @@ class SchoolStrengthService {
   readData() {
     try {
       if (fs.existsSync(DB_FILE)) {
+        const stat = fs.statSync(DB_FILE);
+        if (this._dataCache && this._lastMtimeMs === stat.mtimeMs) {
+          return this._dataCache;
+        }
         const raw = fs.readFileSync(DB_FILE, 'utf8');
         const data = JSON.parse(raw);
         if (!data.school_strength_mandal_breakdown) {
@@ -696,6 +714,8 @@ class SchoolStrengthService {
             data.school_strength_mandal || INITIAL_MANDAL_STRENGTH
           );
         }
+        this._dataCache = data;
+        this._lastMtimeMs = stat.mtimeMs;
         return data;
       }
     } catch (e) {
@@ -712,11 +732,24 @@ class SchoolStrengthService {
     try {
       const data = this.readData();
       Object.assign(data, partial);
-      fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+      const tempPath = `${DB_FILE}.tmp`;
+      fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+      fs.renameSync(tempPath, DB_FILE);
+      this._dataCache = data;
+      try { this._lastMtimeMs = fs.statSync(DB_FILE).mtimeMs; } catch (_) {}
       return true;
     } catch (err) {
       console.error('[SchoolStrengthService] Save error:', err);
-      return false;
+      try {
+        const data = this.readData();
+        Object.assign(data, partial);
+        fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+        this._dataCache = data;
+        try { this._lastMtimeMs = fs.statSync(DB_FILE).mtimeMs; } catch (_) {}
+        return true;
+      } catch (e2) {
+        return false;
+      }
     }
   }
 
@@ -820,7 +853,8 @@ class SchoolStrengthService {
     let mandalRecords = rawData.school_strength_mandal || INITIAL_MANDAL_STRENGTH;
 
     // Strict Backend RBAC: MEO can ONLY view data belonging to their assigned mandal through their login
-    const userMandal = (user.mandal || '').trim().toUpperCase();
+    const userMandal = normalizeMandalKey(user.mandal);
+    const reqMandal = (query.mandal && query.mandal.trim().toUpperCase() !== 'ALL') ? normalizeMandalKey(query.mandal) : null;
     if (isMeo) {
       if (!userMandal) {
         return {
@@ -829,18 +863,18 @@ class SchoolStrengthService {
           message: "Access Denied: MEO user has no assigned mandal. Please contact District Educational Officer."
         };
       }
-      if (query.mandal && query.mandal.trim().toUpperCase() !== 'ALL' && query.mandal.trim().toUpperCase() !== userMandal) {
+      if (reqMandal && reqMandal !== userMandal) {
         return {
           success: false,
           status: 403,
           message: `Access Denied: As MEO of ${userMandal}, you are strictly prohibited from viewing or accessing records for ${query.mandal}.`
         };
       }
-      mandalRecords = mandalRecords.filter(m => m.mandal.trim().toUpperCase() === userMandal);
+      mandalRecords = mandalRecords.filter(m => normalizeMandalKey(m.mandal) === userMandal);
     }
 
     // Filter by requested mandal if provided and allowed
-    let activeMandal = isMeo ? userMandal : (query.mandal && query.mandal.trim().toUpperCase() !== 'ALL' ? query.mandal.trim().toUpperCase() : null);
+    let activeMandal = isMeo ? userMandal : reqMandal;
 
     // Filter schools for this mandal
     const allSchools = this.schoolsList || [];

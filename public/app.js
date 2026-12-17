@@ -116,12 +116,33 @@ function GradCapSvgIcon({ className = 'w-4 h-4' }) {
 // ==========================================
 const AuthContext = createContext(null);
 
-const API_BASE = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
-  ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-  : 'https://education1-b10w.onrender.com';
-
 function apiUrl(path) {
-  return `${API_BASE}${path}`;
+  if (typeof window !== 'undefined' && typeof window.portalApiUrl === 'function') {
+    return window.portalApiUrl(path);
+  }
+  const fallbackBase = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
+    ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
+    : ((typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? ''
+        : 'https://education1-b10w.onrender.com');
+  return `${fallbackBase}${path}`;
+}
+
+function readStoredTab(key, fallback) {
+  try {
+    return (typeof window !== 'undefined' && window.sessionStorage.getItem(key)) || fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeStoredTab(key, value) {
+  try {
+    if (typeof window !== 'undefined') {
+      if (value) window.sessionStorage.setItem(key, value);
+      else window.sessionStorage.removeItem(key);
+    }
+  } catch (_) {}
 }
 
 function AuthProvider({ children }) {
@@ -129,10 +150,20 @@ function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [activeModal, setActiveModal] = useState(null); // 'LOGIN' | 'REGISTER' | 'FORGOT'
   const [loginInitialTab, setLoginInitialTab] = useState('ADMIN'); // 'ADMIN' | 'TEACHER'
-  const [currentView, setCurrentView] = useState('PORTAL'); // 'PORTAL' | 'DASHBOARD'
-  const [officerTab, setOfficerTab] = useState('OVERVIEW'); // 'OVERVIEW' | 'SCHOOLS_INFO'
+  const [currentView, setCurrentViewState] = useState(() => readStoredTab('jangaon_portal_view', 'PORTAL')); // 'PORTAL' | 'DASHBOARD'
+  const [officerTab, setOfficerTabState] = useState(() => readStoredTab('jangaon_officer_tab', 'OVERVIEW')); // 'OVERVIEW' | 'SCHOOLS_INFO' | 'TEACHERS_INFO' | 'RETIREMENT'
   const [theme, setTheme] = useState(() => localStorage.getItem('jangaon_portal_theme') || 'light');
   const [currentLang, setCurrentLang] = useState(() => (window.i18n ? window.i18n.getLanguage() : (localStorage.getItem('portal_language') || 'en')));
+
+  const setCurrentView = (view) => {
+    setCurrentViewState(view);
+    writeStoredTab('jangaon_portal_view', view);
+  };
+
+  const setOfficerTab = (tab) => {
+    setOfficerTabState(tab);
+    writeStoredTab('jangaon_officer_tab', tab);
+  };
 
   const changeLanguage = (newLang) => {
     const l = (newLang === 'te' || newLang === 'తెలుగు') ? 'te' : 'en';
@@ -150,8 +181,17 @@ function AuthProvider({ children }) {
         setCurrentLang(e.detail.lang);
       }
     };
+    const handleAuthExpired = () => {
+      setUser(null);
+      setCurrentView('PORTAL');
+      setOfficerTab('OVERVIEW');
+    };
     window.addEventListener('portal-language-change', handleLangChange);
-    return () => window.removeEventListener('portal-language-change', handleLangChange);
+    window.addEventListener('portal-auth-expired', handleAuthExpired);
+    return () => {
+      window.removeEventListener('portal-language-change', handleLangChange);
+      window.removeEventListener('portal-auth-expired', handleAuthExpired);
+    };
   }, []);
 
   const changeTheme = (newTheme) => {
@@ -178,18 +218,29 @@ function AuthProvider({ children }) {
     }
   }, [theme]);
 
-  // Session check via server-side HttpOnly cookie
+  // Session check via server-side HttpOnly cookie + Bearer fallback
   useEffect(() => {
     async function checkAuth() {
       try {
-        const res = await fetch(apiUrl('/api/auth/me'), {
-          credentials: 'include'
-        });
-        const data = await res.json();
-        if (data.success && data.user) {
+        const result = window.portalFetch
+          ? await window.portalFetch('/api/auth/me', { method: 'GET', clearOn401: true })
+          : await (async () => {
+              const r = await fetch(apiUrl('/api/auth/me'), { credentials: 'include' });
+              return { ok: r.ok, status: r.status, data: await r.json() };
+            })();
+        const data = result.data || {};
+        if (result.ok && data.success && data.user) {
+          if (data.sessionId && window.portalAuth) {
+            window.portalAuth.setSessionId(data.sessionId);
+          }
           setUser(data.user);
         } else {
+          if (window.portalAuth) window.portalAuth.clearSessionId();
           setUser(null);
+          if (readStoredTab('jangaon_portal_view', 'PORTAL') === 'DASHBOARD') {
+            setCurrentView('PORTAL');
+            setOfficerTab('OVERVIEW');
+          }
         }
       } catch (err) {
         console.error("Auth check error:", err);
@@ -203,71 +254,116 @@ function AuthProvider({ children }) {
   // 1. Register Administrative Account (Direct: Name, Role, Mobile, Password - Zero OTP)
   const registerUser = async (formData) => {
     try {
-      const res = await fetch(apiUrl('/api/auth/register'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(formData)
-      });
-      const data = await res.json();
-      if (data.success && data.user) {
+      const result = window.portalFetch
+        ? await window.portalFetch('/api/auth/register', {
+            method: 'POST',
+            clearOn401: false,
+            body: JSON.stringify(formData)
+          })
+        : await (async () => {
+            const r = await fetch(apiUrl('/api/auth/register'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(formData)
+            });
+            return { ok: r.ok, status: r.status, data: await r.json() };
+          })();
+      const data = result.data || {};
+      if (result.ok && data.success && data.user) {
+        if (data.sessionId && window.portalAuth) {
+          window.portalAuth.setSessionId(data.sessionId);
+        }
         setUser(data.user);
+        setOfficerTab('OVERVIEW');
         setActiveModal(null);
         setCurrentView('DASHBOARD');
       }
       return data;
     } catch (err) {
-      return { success: false, message: "Network connection error during registration." };
+      return { success: false, message: err.message || "Network connection error during registration." };
     }
   };
 
   // 2. Login with Password
   const loginWithPassword = async (identifier, password) => {
     try {
-      const res = await fetch(apiUrl('/api/auth/login'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ identifier, password })
-      });
-      const data = await res.json();
-      if (data.success && data.user) {
+      const result = window.portalFetch
+        ? await window.portalFetch('/api/auth/login', {
+            method: 'POST',
+            clearOn401: false,
+            body: JSON.stringify({ identifier, password })
+          })
+        : await (async () => {
+            const r = await fetch(apiUrl('/api/auth/login'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ identifier, password })
+            });
+            return { ok: r.ok, status: r.status, data: await r.json() };
+          })();
+      const data = result.data || {};
+      if (result.ok && data.success && data.user) {
+        if (data.sessionId && window.portalAuth) {
+          window.portalAuth.setSessionId(data.sessionId);
+        }
         setUser(data.user);
+        setOfficerTab('OVERVIEW');
         setActiveModal(null);
         setCurrentView('DASHBOARD');
       }
       return data;
     } catch (err) {
-      return { success: false, message: "Network connection error during login." };
+      return { success: false, message: err.message || "Network connection error during login." };
     }
   };
 
   // 3. Dedicated Teacher Login (Employee ID + Registered Mobile Number)
   const loginTeacher = async (employeeId, mobileNumber) => {
     try {
-      const res = await fetch(apiUrl('/api/auth/teacher/login'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ employeeId, mobileNumber })
-      });
-      const data = await res.json();
-      if (data.success && data.user) {
+      const result = window.portalFetch
+        ? await window.portalFetch('/api/auth/teacher/login', {
+            method: 'POST',
+            clearOn401: false,
+            body: JSON.stringify({ employeeId, mobileNumber })
+          })
+        : await (async () => {
+            const r = await fetch(apiUrl('/api/auth/teacher/login'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ employeeId, mobileNumber })
+            });
+            return { ok: r.ok, status: r.status, data: await r.json() };
+          })();
+      const data = result.data || {};
+      if (result.ok && data.success && data.user) {
+        if (data.sessionId && window.portalAuth) {
+          window.portalAuth.setSessionId(data.sessionId);
+        }
         setUser(data.user);
+        setOfficerTab('OVERVIEW');
         setActiveModal(null);
         setCurrentView('DASHBOARD');
       }
       return data;
     } catch (err) {
-      return { success: false, message: "Connection error during teacher verification." };
+      return { success: false, message: err.message || "Connection error during teacher verification." };
     }
   };
 
   const logout = async () => {
     try {
-      await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+      if (window.portalFetch) {
+        await window.portalFetch('/api/auth/logout', { method: 'POST', clearOn401: false });
+      } else {
+        await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+      }
     } catch (e) {}
+    if (window.portalAuth) window.portalAuth.clearSessionId();
     setUser(null);
+    setOfficerTab('OVERVIEW');
     setCurrentView('PORTAL');
   };
 
@@ -405,7 +501,7 @@ function TopGovtBar({ fontScale, setFontScale }) {
 // 3. MAIN NAVIGATION HEADER (IMAGE 2: PURE WHITE BACKGROUND, COMPACT & PROFESSIONAL)
 // ==========================================
 function MainHeader() {
-  const { user, openModal, logout, currentView, setCurrentView, setOfficerTab } = useContext(AuthContext);
+  const { user, loading, openModal, logout, currentView, setCurrentView, setOfficerTab } = useContext(AuthContext);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -547,7 +643,15 @@ function MainHeader() {
           className: 'text-slate-600 dark:text-slate-400 hover:text-[#0c4a7e] dark:hover:text-blue-300 p-1 text-lg cursor-pointer'
         }, '⠿'),
 
-        !user ? (
+        loading ? (
+          React.createElement('div', {
+            key: 'auth-checking',
+            className: 'px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-300 text-xs font-medium flex items-center space-x-1.5 whitespace-nowrap'
+          }, [
+            React.createElement('span', { key: 'sp', className: 'w-3 h-3 border-2 border-[#0c4a7e] border-t-transparent rounded-full animate-spin' }),
+            React.createElement('span', { key: 'tx' }, 'Verifying...')
+          ])
+        ) : !user ? (
           // Logged Out State: [ Login ] [ + Register ]
           React.createElement('div', { key: 'guest-btns', className: 'flex items-center space-x-2' }, [
             // Login button: White background with blue border and blue text
@@ -626,7 +730,7 @@ function MainHeader() {
                   React.createElement('span', { key: 't' }, 'My Officer Dashboard')
                 ]),
 
-                (user.role === 'DEO' || user.role === 'APO' || user.role === 'Officer') && React.createElement('button', {
+                (user.role === 'DEO' || user.role === 'APO' || user.role === 'Officer' || user.role === 'MEO') && React.createElement('button', {
                   key: 'm-sch',
                   onClick: () => {
                     setDropdownOpen(false);
@@ -652,11 +756,11 @@ function MainHeader() {
                   React.createElement('span', { key: 't' }, 'Teachers Information')
                 ]),
 
-                (user.role === 'DEO' || user.role === 'APO' || user.role === 'Officer') && React.createElement('button', {
+                (user.role === 'DEO' || user.role === 'APO' || user.role === 'Officer' || user.role === 'MEO') && React.createElement('button', {
                   key: 'm-ret',
                   onClick: () => {
                     setDropdownOpen(false);
-                    setOfficerTab('RETIREMENT_INFO');
+                    setOfficerTab('RETIREMENT');
                     setCurrentView('DASHBOARD');
                   },
                   className: 'w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center space-x-2.5'
@@ -1304,6 +1408,8 @@ function PortalCardsGrid() {
   const [mandal, setMandal] = useState('all');
   const [schoolType, setSchoolType] = useState('all');
   const [searchResults, setSearchResults] = useState(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(null);
 
   const notifications = [
     { date: '15 Sep 2025', tag: 'Examinations', tagColor: 'bg-[#ede7f6] text-[#5e35b1]', title: 'SSC Public Examinations – Time Table Released', isNew: true },
@@ -1320,14 +1426,27 @@ function PortalCardsGrid() {
   ];
 
   const fetchSchools = async (mVal, tVal) => {
+    setSearchLoading(true);
+    setSearchError(null);
     try {
       const qMandal = mVal !== undefined ? mVal : mandal;
       const qType = tVal !== undefined ? tVal : schoolType;
-      const res = await fetch(`/api/schools/search?mandal=${encodeURIComponent(qMandal)}&type=${encodeURIComponent(qType)}`);
-      const data = await res.json();
-      setSearchResults(data.schools || []);
+      const path = `/api/schools/search?mandal=${encodeURIComponent(qMandal)}&type=${encodeURIComponent(qType)}`;
+      const result = window.portalFetch
+        ? await window.portalFetch(path, { method: 'GET', clearOn401: false })
+        : await (async () => {
+            const r = await fetch(apiUrl(path));
+            return { ok: r.ok, status: r.status, data: await r.json() };
+          })();
+      if (!result.ok || !result.data.success) {
+        throw new Error((result.data && result.data.message) || `Unable to search schools (HTTP ${result.status})`);
+      }
+      setSearchResults(result.data.schools || []);
     } catch (e) {
-      setSearchResults([]);
+      setSearchError(e.message || 'Unable to connect to schools directory.');
+      setSearchResults(null);
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -1521,10 +1640,11 @@ function PortalCardsGrid() {
                 React.createElement('button', {
                   key: 'btn-search',
                   onClick: handleSearchSchool,
-                  className: 'w-full bg-[#0c4a7e] hover:bg-[#08355b] text-white font-bold text-xs py-1.5 rounded-lg flex items-center justify-center space-x-1.5 transition-colors shadow-2xs'
+                  disabled: searchLoading,
+                  className: 'w-full bg-[#0c4a7e] hover:bg-[#08355b] disabled:opacity-60 text-white font-bold text-xs py-1.5 rounded-lg flex items-center justify-center space-x-1.5 transition-colors shadow-2xs cursor-pointer'
                 }, [
-                  React.createElement('span', { key: 'icon' }, '🔍'),
-                  React.createElement('span', { key: 't' }, 'Search Schools')
+                  React.createElement('span', { key: 'icon' }, searchLoading ? '⏳' : '🔍'),
+                  React.createElement('span', { key: 't' }, searchLoading ? 'Searching...' : 'Search Schools')
                 ])
               ]),
 
@@ -1535,6 +1655,11 @@ function PortalCardsGrid() {
                 React.createElement(SchoolBuildingGraphic, { className: 'w-24 h-20 drop-shadow-2xs' })
               ])
             ]),
+
+            searchError && React.createElement('div', {
+              key: 'search-err-box',
+              className: 'mt-2 p-2 rounded border border-red-200 bg-red-50 text-[10px] font-semibold text-red-700'
+            }, `⚠️ ${searchError}`),
 
             searchResults && React.createElement('div', {
               key: 'search-results-box',
@@ -1745,10 +1870,6 @@ function RegisterModal() {
 
     if (res.success) {
       setSuccessMsg("Account registered successfully! Redirecting to dashboard...");
-      setTimeout(() => {
-        closeModal();
-        setCurrentView('DASHBOARD');
-      }, 700);
     } else {
       setErrorMsg(res.message || "Registration failed. Please try again.");
     }
@@ -1839,10 +1960,19 @@ function RegisterModal() {
               onChange: (e) => setMandal(e.target.value),
               className: 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:border-[#0c4a7e]'
             }, [
-              'JANGAON', 'BACHANNAPET', 'DEVARUPPULA', 'GHANPUR_STN', 'JAFFERGADH',
-              'KODAKANDLA', 'LINGALAGHANPUR', 'NARMETTA', 'PALAKURTHI', 'RAGHUNATHPALLE',
-              'TARIGOPOULA', 'ZAFARGADH'
-            ].map(m => React.createElement('option', { key: m, value: m }, m + ' Mandal')))
+              { value: 'JANGAON', label: 'Jangaon Mandal' },
+              { value: 'BACHANNAPETA', label: 'Bachannapeta Mandal' },
+              { value: 'CHILPUR', label: 'Chilpur Mandal' },
+              { value: 'DEVARUPPULA', label: 'Devaruppula Mandal' },
+              { value: 'GANPUR (STN)', label: 'Station Ghanpur Mandal' },
+              { value: 'KODAKANDLA', label: 'Kodakandla Mandal' },
+              { value: 'LINGALAGHANPUR', label: 'Lingalaghanpur Mandal' },
+              { value: 'NARMETTA', label: 'Narmetta Mandal' },
+              { value: 'PALAKURTHI', label: 'Palakurthi Mandal' },
+              { value: 'RAGHUNATHPALLE', label: 'Raghunathpalle Mandal' },
+              { value: 'THARIGOPPULA', label: 'Tharigoppula Mandal' },
+              { value: 'ZAFFERGADH', label: 'Zaffergadh Mandal' }
+            ].map(m => React.createElement('option', { key: m.value, value: m.value }, m.label)))
           ]),
 
           // Mobile Number
@@ -2275,12 +2405,26 @@ function ForgotPasswordModal() {
 // 13. ROLE-BASED DASHBOARDS (LIGHT & DARK THEMES FULLY SUPPORTED)
 // ==========================================
 function RoleDashboard() {
-  const { user, setCurrentView, theme, changeTheme, openModal, officerTab, setOfficerTab } = useContext(AuthContext);
+  const { user, loading, setCurrentView, theme, changeTheme, openModal, officerTab, setOfficerTab } = useContext(AuthContext);
   const [previewRole, setPreviewRole] = useState('APO');
   const [previewMandal, setPreviewMandal] = useState('JANGAON');
   const [teacherView, setTeacherView] = useState('OVERVIEW');
 
   const isDark = (theme === 'dark');
+
+  if (loading && !user) {
+    return React.createElement('div', {
+      className: `min-h-screen flex items-center justify-center p-6 ${isDark ? 'bg-[#0b1329] text-slate-100' : 'bg-[#f0f4f8] text-slate-800'}`
+    }, [
+      React.createElement('div', {
+        key: 'dash-loading',
+        className: `p-8 rounded-2xl border text-center space-y-3 shadow-sm ${isDark ? 'bg-[#131f37] border-slate-700' : 'bg-white border-slate-200'}`
+      }, [
+        React.createElement('div', { key: 'spin', className: 'w-10 h-10 border-4 border-[#0c4a7e] border-t-transparent rounded-full animate-spin mx-auto' }),
+        React.createElement('div', { key: 'txt', className: 'text-sm font-bold' }, 'Restoring your authenticated session...')
+      ])
+    ]);
+  }
 
   // If user is authenticated, use their account; otherwise allow guest preview
   const activeUser = user || {
@@ -2613,7 +2757,7 @@ function RoleDashboard() {
                   }, '← Return to Dashboard Overview')
                 ])
           )
-        : (officerTab === 'RETIREMENT')
+        : (officerTab === 'RETIREMENT' || officerTab === 'RETIREMENT_INFO')
         ? (
             isAuthorizedOfficer
               ? (typeof window !== 'undefined' && window.RetirementDashboardView
