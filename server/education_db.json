@@ -11,8 +11,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-24T18:26:11.103Z",
-      "lastLogin": "2026-09-24T18:26:11.284Z",
-      "_id": "6ab626b3aea589eadac89f09"
+      "lastLogin": "2026-09-24T18:26:11.284Z"
     },
     {
       "id": "TCH-TS-TCH-100234",
@@ -26,8 +25,7 @@
       "schoolName": "Zilla Parishad High School, Jangaon",
       "mandal": "Jangaon",
       "createdAt": "2026-09-24T18:26:11.185Z",
-      "lastLogin": "2026-11-30T21:12:27.665Z",
-      "_id": "6ab626b3aea589eadac89f0a"
+      "lastLogin": "2026-12-15T16:54:56.736Z"
     },
     {
       "id": "USER-1790317400944-5418",
@@ -40,8 +38,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:23:20.945Z",
-      "lastLogin": "2026-09-25T06:23:20.955Z",
-      "_id": "6ab626b3aea589eadac89f0b"
+      "lastLogin": "2026-09-25T06:23:20.955Z"
     },
     {
       "id": "USER-1790317401116-1106",
@@ -54,12 +51,11 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:23:21.116Z",
-      "lastLogin": "2026-09-25T06:23:21.116Z",
-      "_id": "6ab626b3aea589eadac89f0c"
+      "lastLogin": "2026-09-25T06:23:21.116Z"
     },
     {
       "id": "USER-1790317401288-2217",
-      "fullName": "Root Administrative Officer",
+      "fullName": "Root Passkey Officer",
       "role": "APO",
       "mobileNumber": "9563899707",
       "employeeId": null,
@@ -68,8 +64,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:23:21.288Z",
-      "lastLogin": "2026-09-25T06:23:21.288Z",
-      "_id": "6ab626b3aea589eadac89f0d"
+      "lastLogin": "2026-09-25T06:23:21.288Z"
     },
     {
       "id": "USER-1790317401462-8518",
@@ -82,8 +77,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:23:21.462Z",
-      "lastLogin": "2026-09-25T06:23:21.463Z",
-      "_id": "6ab626b3aea589eadac89f0e"
+      "lastLogin": "2026-09-25T06:23:21.463Z"
     },
     {
       "id": "USER-1790317658438-7433",
@@ -96,8 +90,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:27:38.438Z",
-      "lastLogin": "2026-09-25T06:27:39.127Z",
-      "_id": "6ab626b3aea589eadac89f0f"
+      "lastLogin": "2026-09-25T06:27:39.127Z"
     },
     {
       "id": "USER-1790317658582-8493",
@@ -110,12 +103,11 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:27:38.582Z",
-      "lastLogin": "2026-09-25T06:27:38.582Z",
-      "_id": "6ab626b3aea589eadac89f10"
+      "lastLogin": "2026-09-25T06:27:38.582Z"
     },
     {
       "id": "USER-1790317658770-6389",
-      "fullName": "Root Administrative Officer",
+      "fullName": "Root Passkey Officer",
       "role": "APO",
       "mobileNumber": "9511994038",
       "employeeId": null,
@@ -124,8 +116,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:27:38.770Z",
-      "lastLogin": "2026-09-25T06:27:38.770Z",
-      "_id": "6ab626b3aea589eadac89f11"
+      "lastLogin": "2026-09-25T06:27:38.770Z"
     },
     {
       "id": "USER-1790317658912-2175",
@@ -138,8 +129,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:27:38.912Z",
-      "lastLogin": "2026-09-25T06:27:38.912Z",
-      "_id": "6ab626b3aea589eadac89f12"
+      "lastLogin": "2026-09-25T06:27:38.912Z"
     },
     {
       "id": "USER-1790317738027-6343",
@@ -152,8 +142,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:28:58.027Z",
-      "lastLogin": "2026-09-25T06:28:58.657Z",
-      "_id": "6ab626b3aea589eadac89f13"
+      "lastLogin": "2026-09-25T06:28:58.657Z"
     },
     {
       "id": "USER-1790317738166-9521",
@@ -166,12 +155,11 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:28:58.166Z",
-      "lastLogin": "2026-09-25T06:28:58.166Z",
-      "_id": "6ab626b3aea589eadac89f14"
+      "lastLogin": "2026-09-25T06:28:58.166Z"
     },
     {
       "id": "USER-1790317738342-3287",
-      "fullName": "Root Administrative Officer",
+      "fullName": "Root Passkey Officer",
       "role": "APO",
       "mobileNumber": "9590214180",
       "employeeId": null,
@@ -180,8 +168,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:28:58.342Z",
-      "lastLogin": "2026-09-25T06:28:58.342Z",
-      "_id": "6ab626b3aea589eadac89f15"
+      "lastLogin": "2026-09-25T06:28:58.342Z"
     },
     {
       "id": "USER-1790317738485-6185",
@@ -194,8 +181,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:28:58.485Z",
-      "lastLogin": "2026-09-25T06:28:58.485Z",
-      "_id": "6ab626b3aea589eadac89f16"
+      "lastLogin": "2026-09-25T06:28:58.485Z"
     },
     {
       "id": "USER-1790318125797-5075",
@@ -208,8 +194,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:35:25.797Z",
-      "lastLogin": "2026-09-25T06:35:26.412Z",
-      "_id": "6ab626b3aea589eadac89f17"
+      "lastLogin": "2026-09-25T06:35:26.412Z"
     },
     {
       "id": "USER-1790318125928-5624",
@@ -222,12 +207,11 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:35:25.928Z",
-      "lastLogin": "2026-09-25T06:35:25.928Z",
-      "_id": "6ab626b3aea589eadac89f18"
+      "lastLogin": "2026-09-25T06:35:25.928Z"
     },
     {
       "id": "USER-1790318126088-6356",
-      "fullName": "Root Administrative Officer",
+      "fullName": "Root Passkey Officer",
       "role": "APO",
       "mobileNumber": "9589773413",
       "employeeId": null,
@@ -236,8 +220,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:35:26.088Z",
-      "lastLogin": "2026-09-25T06:35:26.088Z",
-      "_id": "6ab626b3aea589eadac89f19"
+      "lastLogin": "2026-09-25T06:35:26.088Z"
     },
     {
       "id": "USER-1790318126228-2811",
@@ -250,8 +233,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:35:26.228Z",
-      "lastLogin": "2026-09-25T06:35:26.228Z",
-      "_id": "6ab626b3aea589eadac89f1a"
+      "lastLogin": "2026-09-25T06:35:26.228Z"
     },
     {
       "id": "USER-1790318289428-5356",
@@ -264,8 +246,7 @@
       "officialDataLinked": false,
       "officialProfileId": null,
       "createdAt": "2026-09-25T06:38:09.428Z",
-      "lastLogin": "2026-09-25T06:38:09.428Z",
-      "_id": "6ab626b3aea589eadac89f1b"
+      "lastLogin": "2026-09-25T06:38:09.428Z"
     },
     {
       "id": "TCH-2126324",
@@ -279,8 +260,7 @@
       "schoolName": "MPUPS Rolliakal",
       "mandal": "Parvathagiri",
       "createdAt": "2026-09-25T07:01:39.098Z",
-      "lastLogin": "2026-10-03T14:28:39.995Z",
-      "_id": "6ab626b3aea589eadac89f1c"
+      "lastLogin": "2026-09-25T07:01:39.098Z"
     },
     {
       "id": "OFFICIAL-DEO-9848011222",
@@ -294,8 +274,7 @@
       "officialDataLinked": true,
       "officialProfileId": null,
       "createdAt": "2026-10-02T09:29:41.298Z",
-      "lastLogin": "2026-12-08T15:56:19.217Z",
-      "_id": "6abf7bad04e9e63ade8f9e1f"
+      "lastLogin": "2026-10-03T09:47:56.538Z"
     },
     {
       "id": "OFFICIAL-APO-9848022333",
@@ -309,7 +288,7 @@
       "officialDataLinked": true,
       "officialProfileId": null,
       "createdAt": "2026-10-02T09:29:41.346Z",
-      "lastLogin": "2026-11-30T21:18:02.190Z"
+      "lastLogin": "2026-10-03T09:48:12.353Z"
     },
     {
       "id": "OFFICIAL-MEO-9848033444",
@@ -327,18 +306,18 @@
       "_id": "6abf7bad04e9e63ade8f9e24"
     },
     {
-      "id": "OFFICIAL-MEO-9848044555",
-      "fullName": "Mandal Educational Officer (Bachannapeta)",
+      "id": "OFFICIAL-MEO-9848044554",
+      "fullName": "Mandal Educational Officer (KODAKANDLA)",
       "role": "MEO",
-      "mobileNumber": "9848044555",
+      "mobileNumber": "9848044554",
       "employeeId": null,
-      "mandal": "BACHANNAPETA",
+      "mandal": "KODAKANDLA",
       "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
       "accountStatus": "ACTIVE",
       "officialDataLinked": true,
       "officialProfileId": null,
-      "createdAt": "2026-10-02T09:29:41.442Z",
-      "lastLogin": "2026-10-25T07:36:14.542Z"
+      "createdAt": "2026-10-25T07:27:57.104Z",
+      "lastLogin": "2026-10-25T07:27:57.104Z"
     },
     {
       "id": "USER-1792558620188-8198",
@@ -775,20 +754,6 @@
       "lastLogin": "2026-10-25T07:27:57.104Z"
     },
     {
-      "id": "OFFICIAL-MEO-9848044555",
-      "fullName": "Mandal Educational Officer (KODAKANDLA)",
-      "role": "MEO",
-      "mobileNumber": "9848044555",
-      "employeeId": null,
-      "mandal": "KODAKANDLA",
-      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
-      "accountStatus": "ACTIVE",
-      "officialDataLinked": true,
-      "officialProfileId": null,
-      "createdAt": "2026-10-25T07:27:57.104Z",
-      "lastLogin": "2026-10-25T07:27:57.104Z"
-    },
-    {
       "id": "OFFICIAL-MEO-9848044556",
       "fullName": "Mandal Educational Officer (LINGALAGHANPUR)",
       "role": "MEO",
@@ -871,17 +836,89 @@
       "officialProfileId": null,
       "createdAt": "2026-10-25T07:27:57.105Z",
       "lastLogin": "2026-10-25T07:27:57.105Z"
+    },
+    {
+      "id": "USER-1797353560232-4001",
+      "fullName": "Sri. K. Ramesh",
+      "role": "APO",
+      "mobileNumber": "9859800434",
+      "employeeId": null,
+      "mandal": null,
+      "passwordHash": "scrypt$be2d31f97dc48be2ef86cc2a951b8c00$f478d35f6dd7b6e959b9f66f75427b683f01e5ddd76edbd1b0097b5fce571596e7552fa5aba26a7b409b7aa209c517446bf2d7424d27bf0e62bb63c711c698eb",
+      "accountStatus": "ACTIVE",
+      "officialDataLinked": false,
+      "officialProfileId": null,
+      "createdAt": "2026-12-15T16:52:40.232Z",
+      "lastLogin": "2026-12-15T16:52:40.340Z"
+    },
+    {
+      "id": "USER-1797353696631-3297",
+      "fullName": "Sri. K. Ramesh",
+      "role": "APO",
+      "mobileNumber": "9897243632",
+      "employeeId": null,
+      "mandal": null,
+      "passwordHash": "scrypt$ce9ea34fd589aaf4a36afbdf9935ad54$2a0741f53a03b99937b88cfd73bf6313def4c5ac4cbbe2cc3e39a0e97970a7a3e4d5afc4bbdbc3a46ac02812e4263a596ce6c81be84bacfeb833cc7cd1806a94",
+      "accountStatus": "ACTIVE",
+      "officialDataLinked": false,
+      "officialProfileId": null,
+      "createdAt": "2026-12-15T16:54:56.631Z",
+      "lastLogin": "2026-12-15T16:54:56.714Z"
+    },
+    {
+      "id": "OFFICIAL-MEO-9848044555",
+      "fullName": "Mandal Educational Officer (Bachannapeta)",
+      "role": "MEO",
+      "mobileNumber": "9848044555",
+      "employeeId": null,
+      "mandal": "BACHANNAPETA",
+      "passwordHash": "scrypt$1195ef1be737af18d9cb8285eb453cd4$a57d885136f621cbee38aab71a783fe0634fba60002f52ff14f0cb6e5ccc9d73084119fb7f611d5fd21cb086f6d9edf542e6506d701ea26b82481c7d17fa4abb",
+      "accountStatus": "ACTIVE",
+      "officialDataLinked": true,
+      "officialProfileId": null,
+      "createdAt": "2026-10-02T09:29:41.442Z",
+      "lastLogin": "2026-10-25T07:36:14.542Z"
     }
   ],
   "sessions": [
     {
-      "sessionId": "4b6592c13d556a16bbad8857d5e827e50c261d4a0028ce45b26c26209a031747",
-      "userId": "OFFICIAL-DEO-9848011222",
-      "role": "DEO",
-      "createdAt": "2026-12-08T15:56:19.232Z",
-      "expiresAt": 1796831779232,
+      "sessionId": "41cc18db45d75d07d0f4fd4f84eba04d25c987e9828b6085b1ce082c8b4533a8",
+      "userId": "USER-1797353560232-4001",
+      "role": "APO",
+      "createdAt": "2026-12-15T16:52:40.346Z",
+      "expiresAt": 1797439960346,
       "metadata": {
         "authMethod": "password"
+      }
+    },
+    {
+      "sessionId": "25a69ff86b4c63c4e873fb80857d8cb50e25fab5f11c4e3e159aacf0c952f1d6",
+      "userId": "TCH-TS-TCH-100234",
+      "role": "Teacher",
+      "createdAt": "2026-12-15T16:52:40.363Z",
+      "expiresAt": 1797439960363,
+      "metadata": {
+        "authMethod": "teacher_credentials"
+      }
+    },
+    {
+      "sessionId": "4388e57935691426fe31e3edad4c500f8eb42e51ea11eec91841346fab4e6b2a",
+      "userId": "USER-1797353696631-3297",
+      "role": "APO",
+      "createdAt": "2026-12-15T16:54:56.720Z",
+      "expiresAt": 1797440096720,
+      "metadata": {
+        "authMethod": "password"
+      }
+    },
+    {
+      "sessionId": "685f82b4f69cfc1089fb545ae53c31e58abdc4d6c071ca217ce6492a77fdc633",
+      "userId": "TCH-TS-TCH-100234",
+      "role": "Teacher",
+      "createdAt": "2026-12-15T16:54:56.739Z",
+      "expiresAt": 1797440096739,
+      "metadata": {
+        "authMethod": "teacher_credentials"
       }
     }
   ],

@@ -6,7 +6,7 @@ const authConfig = require('../config/authConfig');
 // Sanitize user: NEVER leak passwordHash or credential private data
 function sanitizeUser(user) {
   if (!user) return null;
-  const { passwordHash, ...safeUser } = user;
+  const { passwordHash, passkeys, _id, ...safeUser } = user;
   return safeUser;
 }
 

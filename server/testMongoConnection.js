@@ -1,15 +1,12 @@
-const dns = require('dns');
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1', ...dns.getServers()]);
-} catch (e) {}
 
-const { MongoClient } = require('mongodb');
+
+const mongo = require('./mongo');
 const { loadEnv } = require('./loadEnv');
 
 loadEnv();
 
 async function testConnection() {
-  const uri = (process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
+  const uri = mongo.getMongoUri();
   const dbName = process.env.MONGODB_DB_NAME || 'education';
 
   console.log('====================================================');
@@ -35,34 +32,35 @@ async function testConnection() {
   const maskedUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:********@');
   console.log(`\nConnecting to: ${maskedUri}`);
   console.log(`Target Database: ${dbName}`);
-  console.log('Waiting for response from MongoDB Atlas (timeout 10s)...');
+  console.log('Waiting for response from MongoDB Atlas (with automatic transient TLS retry)...');
 
   const start = Date.now();
-  let client;
 
   try {
-    client = new MongoClient(uri, {
-      serverSelectionTimeoutMS: 10000,
-      connectTimeoutMS: 10000
-    });
-
-    await client.connect();
-    const db = client.db(dbName);
+    const db = await mongo.connectMongo({ maxAttempts: 8 });
     const pingResult = await db.command({ ping: 1 });
     const latency = Date.now() - start;
 
     console.log(`\n✅ Connected successfully in ${latency}ms!`);
-    console.log(`Database ping:`, pingResult);
+    console.log('Database ping:', pingResult);
 
     const collections = await db.listCollections().toArray();
-    console.log(`Existing collections in "${dbName}":`, collections.map(c => c.name));
+    const names = collections.map(c => c.name);
+    console.log(`Existing collections in "${dbName}":`, names);
 
-    await client.close();
+    for (const name of names) {
+      const count = await db.collection(name).countDocuments();
+      console.log(`  - ${name}: ${count} document(s)`);
+    }
+
+    await mongo.closeMongo();
     console.log('\n🎉 MongoDB Atlas is properly linked and ready for the education portal!');
     process.exit(0);
   } catch (err) {
     console.error(`\n❌ Failed to connect to MongoDB Atlas (${Date.now() - start}ms):`);
-    console.error(`Error message: ${err.message}`);
+    console.error('Error name:', err.name);
+    console.error('Error message:', err.message);
+    console.error('Error code:', err.code);
 
     console.log('\nTroubleshooting guide:');
     if (err.message.includes('bad auth') || err.message.includes('Authentication failed')) {
@@ -78,9 +76,7 @@ async function testConnection() {
       console.log('👉 Check that your cluster is running and your connection string is formatted properly.');
     }
 
-    if (client) {
-      try { await client.close(); } catch (e) {}
-    }
+    await mongo.closeMongo();
     process.exit(1);
   }
 }

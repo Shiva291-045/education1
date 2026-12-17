@@ -79,6 +79,10 @@ class Database {
         if (parsed.webauthnChallenges) delete parsed.webauthnChallenges;
         // Remove otps array if present (OTP workflow completely removed)
         if (parsed.otps) delete parsed.otps;
+        parsed.users = parsed.users.map(u => {
+          const { passkeys, _id, ...rest } = u;
+          return rest;
+        });
 
         fs.writeFileSync(DB_FILE, JSON.stringify(parsed, null, 2), 'utf8');
       }
@@ -298,26 +302,69 @@ class Database {
       if (!state) return;
       const data = this.read();
       let changed = false;
+      const atlasUserMap = new Map();
+      const usersToPush = [];
+
       if (Array.isArray(state.users) && state.users.length > 0) {
-        state.users.forEach(u => {
+        state.users.forEach(rawUser => {
+          const { passkeys, ...u } = mongo.stripMongoId(rawUser);
+          atlasUserMap.set(u.id, u);
           const idx = data.users.findIndex(existing => existing.id === u.id);
           if (idx >= 0) {
-            const keepLocalHash = (u.id && u.id.startsWith('OFFICIAL-MEO-') && u.passwordHash && u.passwordHash.startsWith('scrypt$bc1d9565fb1c199e7b'));
-            data.users[idx] = { ...data.users[idx], ...u, ...(keepLocalHash ? { passwordHash: data.users[idx].passwordHash } : {}) };
+            const { passkeys: _oldPasskeys, ...existingClean } = data.users[idx];
+            const isOfficialAccount = Boolean(u.id && u.id.startsWith('OFFICIAL-'));
+            const keepLocalOfficial = isOfficialAccount && existingClean.passwordHash && (
+              existingClean.passwordHash !== u.passwordHash ||
+              existingClean.mandal !== u.mandal ||
+              existingClean.mobileNumber !== u.mobileNumber
+            );
+            if (keepLocalOfficial) {
+              usersToPush.push({ ...existingClean });
+              data.users[idx] = { ...u, ...existingClean };
+            } else {
+              data.users[idx] = { ...existingClean, ...u };
+            }
           } else {
             data.users.push(u);
           }
           changed = true;
         });
       }
+
+      // Push any local-only users (registered or seeded while offline) to MongoDB Atlas
+      data.users.forEach(localUser => {
+        if (localUser && localUser.id && !atlasUserMap.has(localUser.id)) {
+          usersToPush.push(localUser);
+        }
+      });
+
+      if (usersToPush.length > 0) {
+        const pushedCount = await mongo.syncUsersUpToMongo(usersToPush);
+        if (pushedCount > 0) {
+          console.log(`[MongoDB] Upward-synced ${pushedCount} local user record(s) to MongoDB Atlas.`);
+        }
+      }
+
       if (Array.isArray(state.sessions) && state.sessions.length > 0) {
-        state.sessions.forEach(s => {
-          if (!data.sessions.some(existing => existing.sessionId === s.sessionId)) {
+        const now = Date.now();
+        state.sessions.forEach(rawSess => {
+          const s = mongo.stripMongoId(rawSess);
+          if (s.expiresAt > now && !data.sessions.some(existing => existing.sessionId === s.sessionId)) {
             data.sessions.push(s);
             changed = true;
           }
         });
       }
+
+      // Sync active local-only sessions up to MongoDB Atlas
+      const now = Date.now();
+      const atlasSessionIds = new Set((state.sessions || []).map(s => s.sessionId));
+      for (const localSess of (data.sessions || [])) {
+        if (localSess && localSess.sessionId && localSess.expiresAt > now && !atlasSessionIds.has(localSess.sessionId)) {
+          await mongo.syncSessionToMongo(localSess);
+        }
+      }
+
       if (changed) {
         this.write(data);
         console.log(`[MongoDB] Synchronized ${data.users.length} users with MongoDB Atlas.`);

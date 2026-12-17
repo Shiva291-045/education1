@@ -27,13 +27,16 @@ async function bootServer(startListening) {
     if (mongo.isMongoConnected()) {
       await mongo.initialSeedIfEmpty(db.read());
       await db.syncFromMongo();
+      const schoolStrengthService = require('./services/schoolStrengthService');
+      await schoolStrengthService.syncFromMongo();
     }
   } catch (err) {
     if (process.env.NODE_ENV === 'production' && mongo.isMongoConfigured()) {
       console.error('[MongoDB] Required in production but unavailable. Exiting.');
       process.exit(1);
     }
-    console.warn('[MongoDB] Unavailable. Using local persistence.');
+    console.warn('[MongoDB] Unavailable at startup. Using local persistence and scheduling background reconnect.');
+    mongo.scheduleReconnect(30000);
   }
   startListening();
 }
@@ -72,6 +75,20 @@ if (express) {
       res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       res.send(authConfig.publicConfigScript());
+    });
+
+    app.get('/api/health', async (req, res) => {
+      const dbObj = mongo.getMongoDb();
+      const connected = mongo.isMongoConnected();
+      const pingOk = connected ? await mongo.pingMongo() : false;
+      res.json({
+        success: true,
+        status: 'ok',
+        mongoConfigured: mongo.isMongoConfigured(),
+        mongoConnected: connected,
+        mongoPing: pingOk,
+        databaseName: dbObj ? dbObj.databaseName : null
+      });
     });
 
     // Static files serving with cache-busting headers
@@ -302,6 +319,19 @@ function startNativeHttpServer() {
       if (pathname === '/api/portal-data' && req.method === 'GET') {
         await authController.portalData(req, mockRes);
         return;
+      }
+      if (pathname === '/api/health' && req.method === 'GET') {
+        const dbObj = mongo.getMongoDb();
+        const connected = mongo.isMongoConnected();
+        const pingOk = connected ? await mongo.pingMongo() : false;
+        return mockRes.status(200).json({
+          success: true,
+          status: 'ok',
+          mongoConfigured: mongo.isMongoConfigured(),
+          mongoConnected: connected,
+          mongoPing: pingOk,
+          databaseName: dbObj ? dbObj.databaseName : null
+        });
       }
       if (pathname === '/api/schools/search' && req.method === 'GET') {
         await schoolStrengthController.searchSchools(req, mockRes);

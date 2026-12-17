@@ -720,6 +720,75 @@ class SchoolStrengthService {
     }
   }
 
+  async syncFromMongo() {
+    try {
+      const mongo = require('../mongo');
+      if (!mongo.isMongoConnected()) return;
+      const remote = await mongo.loadSchoolStrengthFromMongo();
+      if (!remote) return;
+
+      const local = this.readData();
+      let localChanged = false;
+
+      if (Array.isArray(remote.school_strength_district) && remote.school_strength_district.length >= 16) {
+        const localMap = new Map((local.school_strength_district || []).map(d => [Number(d.code), d]));
+        remote.school_strength_district.forEach(rd => {
+          const ld = localMap.get(Number(rd.code));
+          if (!ld || (rd.updatedAt && (!ld.updatedAt || rd.updatedAt > ld.updatedAt))) {
+            localMap.set(Number(rd.code), rd);
+            localChanged = true;
+          }
+        });
+        if (localChanged) {
+          local.school_strength_district = Array.from(localMap.values()).sort((a, b) => Number(a.code) - Number(b.code));
+        }
+      }
+
+      if (Array.isArray(remote.school_strength_mandal) && remote.school_strength_mandal.length >= 12) {
+        const localMap = new Map((local.school_strength_mandal || []).map(m => [m.mandal, m]));
+        let mandalChanged = false;
+        remote.school_strength_mandal.forEach(rm => {
+          const lm = localMap.get(rm.mandal);
+          if (!lm || (rm.updatedAt && (!lm.updatedAt || rm.updatedAt > lm.updatedAt))) {
+            localMap.set(rm.mandal, rm);
+            mandalChanged = true;
+          }
+        });
+        if (mandalChanged) {
+          local.school_strength_mandal = Array.from(localMap.values());
+          localChanged = true;
+        }
+      }
+
+      if (remote.school_strength_mandal_breakdown && Object.keys(remote.school_strength_mandal_breakdown).length >= 12) {
+        if (!local.school_strength_mandal_breakdown) local.school_strength_mandal_breakdown = {};
+        Object.entries(remote.school_strength_mandal_breakdown).forEach(([mandalKey, records]) => {
+          if (Array.isArray(records) && records.length > 0) {
+            const localRecs = local.school_strength_mandal_breakdown[mandalKey];
+            const remoteHasUpdated = records.some(r => r && r.updatedAt);
+            const localLatest = Array.isArray(localRecs) ? localRecs.reduce((max, r) => (r && r.updatedAt && r.updatedAt > max ? r.updatedAt : max), '') : '';
+            const remoteLatest = records.reduce((max, r) => (r && r.updatedAt && r.updatedAt > max ? r.updatedAt : max), '');
+            if (!localRecs || (remoteHasUpdated && (!localLatest || remoteLatest > localLatest))) {
+              local.school_strength_mandal_breakdown[mandalKey] = records;
+              localChanged = true;
+            }
+          }
+        });
+      }
+
+      if (localChanged) {
+        this.saveData({
+          school_strength_district: local.school_strength_district,
+          school_strength_mandal: local.school_strength_mandal,
+          school_strength_mandal_breakdown: local.school_strength_mandal_breakdown
+        });
+        console.log('[MongoDB] Synchronized school strength records from MongoDB Atlas.');
+      }
+    } catch (err) {
+      console.warn('[MongoDB] School strength sync error:', err.message);
+    }
+  }
+
   /**
    * Main query engine with strict RBAC enforcement
    * @param {Object} query - { mandal, management, stage }
@@ -1133,18 +1202,16 @@ class SchoolStrengthService {
 
     // Recalculate total students for this mandal
     currentMandal.totalStudents = Object.values(currentMandal.managements).reduce((s, v) => s + (Number(v) || 0), 0);
+    currentMandal.updatedAt = new Date().toISOString();
     mandalList[mandalIndex] = currentMandal;
 
     this.saveData({ school_strength_mandal: mandalList });
 
-    // Optional Atlas sync
+    // Sync to MongoDB Atlas if connected
     try {
       const mongo = require('../mongo');
       if (mongo.isMongoConnected()) {
-        const col = mongo.getCollection('school_strength_mandal');
-        if (col) {
-          col.updateOne({ mandal: currentMandal.mandal }, { $set: currentMandal }, { upsert: true });
-        }
+        mongo.syncSchoolStrengthToMongo({ mandalRecord: currentMandal });
       }
     } catch (e) {}
 
@@ -1234,6 +1301,7 @@ class SchoolStrengthService {
         currentItem.totalStudents = Object.values(currentItem.stages).reduce((s, v) => s + (Number(v) || 0), 0);
       }
 
+      currentItem.updatedAt = new Date().toISOString();
       mandalBreakdown[index] = currentItem;
       data.school_strength_mandal_breakdown[mandalKey] = mandalBreakdown;
 
@@ -1244,6 +1312,7 @@ class SchoolStrengthService {
         if (!mandalList[mIdx].managements) mandalList[mIdx].managements = {};
         mandalList[mIdx].managements[currentItem.managementName] = currentItem.totalStudents;
         mandalList[mIdx].totalStudents = Object.values(mandalList[mIdx].managements).reduce((s, v) => s + (Number(v) || 0), 0);
+        mandalList[mIdx].updatedAt = currentItem.updatedAt;
         data.school_strength_mandal = mandalList;
       }
 
@@ -1270,10 +1339,23 @@ class SchoolStrengthService {
         districtList[dIdx].schoolsCount = sumSchools;
         districtList[dIdx].stages = sumStages;
         districtList[dIdx].totalStudents = sumStudents;
+        districtList[dIdx].updatedAt = currentItem.updatedAt;
         data.school_strength_district = districtList;
       }
 
       this.saveData(data);
+
+      try {
+        const mongo = require('../mongo');
+        if (mongo.isMongoConnected()) {
+          mongo.syncSchoolStrengthToMongo({
+            districtRecord: dIdx !== -1 ? data.school_strength_district[dIdx] : null,
+            mandalRecord: mIdx !== -1 ? data.school_strength_mandal[mIdx] : null,
+            breakdownMandal: mandalKey,
+            breakdownRecords: mandalBreakdown
+          });
+        }
+      } catch (e) {}
 
       return {
         success: true,
@@ -1313,9 +1395,17 @@ class SchoolStrengthService {
       });
       currentItem.totalStudents = Object.values(currentItem.stages).reduce((s, v) => s + (Number(v) || 0), 0);
     }
+    currentItem.updatedAt = new Date().toISOString();
     districtList[index] = currentItem;
     data.school_strength_district = districtList;
     this.saveData(data);
+
+    try {
+      const mongo = require('../mongo');
+      if (mongo.isMongoConnected()) {
+        mongo.syncSchoolStrengthToMongo({ districtRecord: currentItem });
+      }
+    } catch (e) {}
 
     return {
       success: true,
