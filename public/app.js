@@ -118,7 +118,7 @@ const AuthContext = createContext(null);
 
 const API_BASE = (typeof window !== 'undefined' && window.PORTAL_API_BASE)
   ? String(window.PORTAL_API_BASE).replace(/\/$/, '')
-  : '';
+  : 'https://education1-b10w.onrender.com';
 
 function apiUrl(path) {
   return `${API_BASE}${path}`;
